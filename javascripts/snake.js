@@ -23,7 +23,7 @@
 		easy: {
 			label: 'Easy',
 			desc: 'Slow snake, a gentle DIO. Crashing costs a few seconds.',
-			tick: 150, minTick: 100, hp: 25, roundTime: 45,
+			tick: 150, minTick: 100, hp: 25, roundTime: 75,
 			attackEvery: 7000, stopChance: 0.2, knives: 1, knifeSpeed: 7, knifeWarn: 1000,
 			dioStopMs: 1200, dodge: 0, crashEndsRound: false, crashPenalty: 3,
 			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000
@@ -31,7 +31,7 @@
 		medium: {
 			label: 'Medium',
 			desc: 'Faster snake, more knives, and DIO sometimes dodges.',
-			tick: 120, minTick: 75, hp: 35, roundTime: 40,
+			tick: 120, minTick: 75, hp: 35, roundTime: 60,
 			attackEvery: 5000, stopChance: 0.3, knives: 2, knifeSpeed: 9, knifeWarn: 800,
 			dioStopMs: 1600, dodge: 0.2, crashEndsRound: false, crashPenalty: 5,
 			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000
@@ -39,7 +39,7 @@
 		hard: {
 			label: 'Hard',
 			desc: 'Fast and brutal. DIO dodges often, and any crash ends the round.',
-			tick: 95, minTick: 60, hp: 45, roundTime: 35,
+			tick: 95, minTick: 60, hp: 45, roundTime: 50,
 			attackEvery: 3600, stopChance: 0.4, knives: 3, knifeSpeed: 11, knifeWarn: 650,
 			dioStopMs: 2000, dodge: 0.35, crashEndsRound: true, crashPenalty: 0,
 			knifePenalty: 4, powerEvery: 15000, playerStopMs: 3500
