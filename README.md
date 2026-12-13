@@ -1,6 +1,22 @@
-# Snake
+# Phansa's Bizarre Adventure
 
-Website can be found at https://phansa.github.io/Snake/
+A snake fight against DIO. Website can be found at https://phansa.github.io/Snake/
+
+## How to play
+
+- Pick **Easy**, **Medium** or **Hard**, then press Space (or tap Start).
+- Steer with the arrow keys or W A S D. On phones, swipe the board or use the on-screen pad.
+- Ram DIO (the blue square) to damage him. Every hit grows your tail, and a longer tail hits harder.
+- Don't hit the walls or your own tail. On Hard, a crash ends the round.
+- Red lanes warn that DIO is throwing knives. A knife to the head costs time; one to the body cuts your tail off.
+- When DIO shouts "ZA WARUDO!" he stops time: you freeze while he repositions and surrounds you with knives.
+- Grab the gold clock to stop time yourself. DIO, his knives and the round timer freeze, your hits deal +1 damage, and you can smash knives.
+- Drain DIO's health within three rounds. Each round is faster and more aggressive.
+- P or Esc pauses. Hi-scores are saved per difficulty in your browser.
+
+No build step: open `index.html` in a browser, or serve the folder with any static server.
+
+## Credits
 
 Dio Source - https://www.dreamwidth.org/userpic/7730464/2240087
 

@@ -1,100 +1,93 @@
-<html>
-	
-	<head>
-		<style>
-			#snakeInterface{
-				height: 400px;
-				width: 400px;
-				border: thick solid #0000FF;
-				border-left-color: #0000FF;
-				border-top-color: #0000FF;
-				border-right-color: #0000FF;
-				border-bottom-color: #0000FF;
-				position: relative;
-			}
-			#snake{
-				height: 12px;
-				width: 12px;
-				border: thick solid #008000;
-				border-left-color: #008000;
-				border-top-color: #008000;
-				border-right-color: #008000;
-				border-bottom-color: #008000;
-				background-color: #008000;
-				position: absolute;
-				left: 200px;
-				top: 200px;
-			}
-			#adversary{
-				height: 12px;
-				width: 12px;
-				border: thick solid #0000FF;
-				background-color: #0000FF;
-				position: absolute;
-				left: 200px;
-				top: 180px;
-			}
-			input{
-				width: 40px;
-				display: block;
-    			box-sizing: border-box;
-    			margin-left: 138px;
-			}
-			span
-			{
-				margin-left: 138px;
-				width:40 px;
-			}
-			button{
-				margin-left: 138px;
-			}
-		</style>
-		<script src="javascripts/soundcloudapi.js"> </script>
-		<script src="javascripts/snake.js"> </script>
-		<script src="https://ajax.googleapis.com/ajax/libs/jquery/2.1.3/jquery.min.js">
-		</script>
-		<title> Phansa's Bizzare Adventure </title>
-	</head>
-	<body id="mainBody" onload="generateAdversary()">
-		<div id="snakeInterface" style="display: inline-block;">
-			<div id="snake">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Phansa's Bizarre Adventure</title>
+	<link rel="stylesheet" href="stylesheets/style.css">
+</head>
+<body>
+	<header class="title">
+		<h1>Phansa's Bizarre Adventure</h1>
+		<p class="subtitle">A snake fight against DIO</p>
+	</header>
+
+	<main class="layout">
+		<section class="arena">
+			<div class="mini-hud" aria-hidden="true">
+				<span class="mini-name">DIO</span>
+				<div class="hp mini-hp"><div id="miniHpFill" class="hp-fill"></div></div>
+				<span id="miniTimer" class="mini-timer">&ndash;</span>
+				<span id="miniRound" class="mini-round">&ndash;</span>
 			</div>
+			<div class="board-wrap">
+				<canvas id="board" width="400" height="400" aria-label="Game board"></canvas>
+				<div id="overlay" class="overlay"></div>
+			</div>
+			<div id="dpad" class="dpad" aria-label="Touch controls">
+				<button type="button" class="dpad-up" data-dir="up" aria-label="Up">&#9650;</button>
+				<button type="button" class="dpad-left" data-dir="left" aria-label="Left">&#9664;</button>
+				<button type="button" class="dpad-mid" data-dir="action" aria-label="Start or pause">&#10073;&#10073;</button>
+				<button type="button" class="dpad-right" data-dir="right" aria-label="Right">&#9654;</button>
+				<button type="button" class="dpad-down" data-dir="down" aria-label="Down">&#9660;</button>
+			</div>
+		</section>
+
+		<aside class="panel">
+			<div class="boss">
+				<img id="dioPortrait" src="images/DioSource.png" alt="DIO" width="100" height="100">
+				<div class="boss-info">
+					<div class="boss-name">DIO</div>
+					<div class="hp"><div id="hpFill" class="hp-fill"></div></div>
+					<div id="hpText" class="hp-text">&ndash;</div>
+				</div>
+			</div>
+			<p id="taunt" class="taunt">So you've come to challenge me, DIO?</p>
+
+			<dl class="stats">
+				<div><dt>Round</dt><dd id="round">&ndash;</dd></div>
+				<div><dt>Time</dt><dd id="timer">&ndash;</dd></div>
+				<div><dt>Score</dt><dd id="score">0</dd></div>
+				<div><dt>Hi-score</dt><dd id="hiscore">0</dd></div>
+				<div><dt>Mode</dt><dd id="difficulty">&ndash;</dd></div>
+				<div><dt>Hit power</dt><dd id="power">&ndash;</dd></div>
+			</dl>
+			<div id="status" class="status" aria-live="polite"></div>
+
+			<section class="settings">
+				<label><input type="checkbox" id="sfxToggle" checked> Sound effects</label>
+				<label><input type="checkbox" id="musicToggle"> Music</label>
+				<select id="musicStyle" aria-label="Music style">
+					<option value="Stardust Crusaders">Stardust Crusaders</option>
+					<option value="Fighting Gold">Fighting Gold</option>
+					<option value="Kpop">Kpop</option>
+				</select>
+				<p class="hint">You may want to turn your volume down before enabling music.</p>
+			</section>
+
+			<section class="help">
+				<h2>How to play</h2>
+				<ul>
+					<li><b>Move:</b> arrow keys or W A S D (swipe or the pad on phones).</li>
+					<li><b>Start / continue:</b> Space or Enter. <b>Pause:</b> P or Esc.</li>
+					<li>Ram the blue square to damage DIO. A longer tail hits harder.</li>
+					<li>Don't hit the walls or your own tail.</li>
+					<li>Red lanes mean knives are coming. A knife to the head costs time; one to the body cuts your tail.</li>
+					<li>Grab the <span class="clock">&#9201;</span> clock to stop time yourself: DIO, his knives and the timer freeze, you deal extra damage, and you can smash knives.</li>
+					<li>Bring DIO's health to zero within three rounds.</li>
+				</ul>
+			</section>
+		</aside>
+	</main>
+
+	<div id="videoModal" class="modal" hidden>
+		<div class="modal-box">
+			<button type="button" id="closeVideo" class="modal-close" aria-label="Close">&times;</button>
+			<div id="videoSlot" class="video-slot"></div>
 		</div>
-		<div style="display: inline-block; height: 400px;  position: absolute;">
-			<img id="dio" src =""> </img>
-			<br />
-			<span id="gameText" style="margin-top: 300px; margin-left: 0px"> </span>
-		</div>		
- 		<br />
-		<span> Score </span> <input id="score" value="0" readonly> </input>
-		<span> Hi-Score </span> <input id="hiscore" value="0" readonly> </input>
-		<span> Timer </span> <input id="timer" value="0" readonly> </input>
-		<br />
-		<button type="button" onclick="processStart()">Start! </button>
-		<br />
-		<span style="margin-left: 120px;"> Disable Music </span> 
-		<input type="checkbox" id="musicDisable" onclick="toggleMusic()" checked> </input>
-		<span style="margin-left: 50px;"> Music Style </span> 
-		<select id="musicStyle" onchange="generateSoundcloudPlayer()">
-		  <option value="Stardust Crusaders">Stardust Crusaders</option>
-		  <option value="Fighting Gold">Fighting Gold</option>
-		  <option value="Kpop">Kpop</option>
-		</select>
-		<p>
-			Use your arrow keys or W,A,S,D to move the green square and attack the blue square.
-			<br />
-			Try to get as high of a score as possible! 
-			<br />
-			You can press Space to start the game.
-			<br />
-			The higher your score, the more damage you deal to your opponent!
-			<br />
-			You may want to turn your volume down before enabling music.
-		</p>
-		<audio id="sfx" style="display: none;">
-			<source src="sounds/GenjiMadaMada.ogg" type="audio/mpeg">
-		</audio>
-	</body>
+	</div>
 
-
+	<script src="javascripts/soundcloudapi.js"></script>
+	<script src="javascripts/snake.js"></script>
+</body>
 </html>
