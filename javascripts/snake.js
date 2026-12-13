@@ -1170,7 +1170,7 @@
 	}
 
 	function openVideo() {
-		els.videoSlot.innerHTML = '<iframe src="https://www.youtube.com/embed/ZeOeU50YpJQ?autoplay=1" ' +
+		els.videoSlot.innerHTML = '<iframe src="https://www.youtube.com/embed/iwXd_MqYQGk?autoplay=1" ' +
 			'allow="autoplay; encrypted-media" allowfullscreen title="How the fight ends"></iframe>';
 		els.videoModal.hidden = false;
 		var widget = musicWidget();
