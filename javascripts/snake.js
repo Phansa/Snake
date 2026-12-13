@@ -232,11 +232,17 @@
 
 	// ---------------------------------------------------------------- music
 
+	// Fan uploads on SoundCloud get taken down from time to time, so every song
+	// falls back to the next one if it fails to load.
 	var TRACKS = {
-		'Stardust Crusaders': '197186143',
-		'Fighting Gold': '533849454',
-		'Kpop': '209600639'
+		'Stardust Crusaders': '743097535', // STAND PROUD, uploaded by Prince Milk
+		'Fighting Gold': '590984439',      // Fighting Gold, uploaded by Yuzuki
+		'Kpop': '209600639'                // Without U remix, by tacoemoji
 	};
+	var MUSIC_VOLUME = 40;
+	var MUSIC_TIMEOUT_MS = 10000;
+	var musicLoadTimer = null;
+	var failedSongs = {};
 
 	function musicWidget() {
 		var frame = document.getElementById('music');
@@ -244,25 +250,82 @@
 		try { return SC.Widget(frame); } catch (e) { return null; }
 	}
 
-	function updateMusic() {
-		var wanted = els.musicToggle.checked;
-		var song = els.musicStyle.value;
+	function setMusicStatus(text) { els.musicStatus.textContent = text; }
+
+	function stopMusic() {
 		var frame = document.getElementById('music');
-		if (!wanted) {
-			if (frame) frame.remove();
-			currentSong = '';
+		if (frame) frame.remove();
+		clearTimeout(musicLoadTimer);
+		currentSong = '';
+	}
+
+	function updateMusic() {
+		var song = els.musicStyle.value;
+		if (!els.musicToggle.checked) {
+			stopMusic();
+			setMusicStatus('');
 			return;
 		}
-		if (frame && currentSong === song) return;
-		if (frame) frame.remove();
+		if (document.getElementById('music') && currentSong === song) return;
+		failedSongs[song] = false; // picking a song by hand always retries it
+		loadSong(song, '');
+	}
+
+	function loadSong(song, note) {
+		stopMusic();
 		currentSong = song;
+		setMusicStatus((note ? note + ' ' : '') + 'Loading ' + song + '\u2026');
 		var iframe = document.createElement('iframe');
 		iframe.id = 'music';
+		iframe.title = 'Music player';
 		iframe.setAttribute('allow', 'autoplay');
 		iframe.src = 'https://w.soundcloud.com/player/?url=' +
 			encodeURIComponent('https://api.soundcloud.com/tracks/' + TRACKS[song]) +
 			'&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false';
 		document.body.appendChild(iframe);
+
+		var widget = musicWidget();
+		if (!widget) {
+			setMusicStatus('The music player could not start.');
+			return;
+		}
+		var ready = false;
+		var mine = function () { return currentSong === song && document.getElementById('music') === iframe; };
+		widget.bind(SC.Widget.Events.READY, function () {
+			if (!mine()) return;
+			ready = true;
+			widget.setVolume(MUSIC_VOLUME);
+			widget.getCurrentSound(function (sound) {
+				if (!sound) songFailed(song);
+				else widget.play();
+			});
+		});
+		widget.bind(SC.Widget.Events.PLAY, function () {
+			if (mine()) setMusicStatus('Now playing: ' + song);
+		});
+		widget.bind(SC.Widget.Events.FINISH, function () { // loop
+			if (!mine()) return;
+			widget.seekTo(0);
+			widget.play();
+		});
+		widget.bind(SC.Widget.Events.ERROR, function () {
+			if (mine()) songFailed(song);
+		});
+		musicLoadTimer = setTimeout(function () {
+			if (!ready && mine()) songFailed(song);
+		}, MUSIC_TIMEOUT_MS);
+	}
+
+	function songFailed(song) {
+		failedSongs[song] = true;
+		var next = Object.keys(TRACKS).filter(function (name) { return !failedSongs[name]; })[0];
+		if (next) {
+			els.musicStyle.value = next;
+			loadSong(next, song + ' is unavailable.');
+		} else {
+			stopMusic();
+			setMusicStatus('Music is unavailable right now. Sound effects still work.');
+		}
 	}
 
 	// ---------------------------------------------------------- game flow
@@ -1242,7 +1305,7 @@
 		ctx = canvas.getContext('2d');
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
-			'sfxToggle', 'musicToggle', 'musicStyle', 'videoModal', 'videoSlot',
+			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'videoModal', 'videoSlot',
 			'miniHpFill', 'miniTimer', 'miniRound'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});

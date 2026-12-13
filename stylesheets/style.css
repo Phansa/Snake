@@ -244,4 +244,7 @@ body {
 	cursor: pointer;
 }
 
-#music { position: absolute; width: 0; height: 0; border: 0; }
+/* Kept 1px and off-screen rather than 0x0: some browsers refuse to play audio in zero-size frames. */
+#music { position: fixed; left: -10px; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
+
+.music-status { width: 100%; margin: 0; font-size: 0.8rem; color: #c9b6ff; min-height: 1em; }
