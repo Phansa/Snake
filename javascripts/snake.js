@@ -52,7 +52,7 @@
 		knives: ['MUDA MUDA MUDA!', 'Dodge THIS!', 'Knives! How many can you dodge?'],
 		stop: ['ZA WARUDO!', 'TOKI WO TOMARE!'],
 		dodge: ['Too slow!', 'Useless!', 'Over here, fool.'],
-		low: ['How could I, DIO, have been damaged?!', 'Impossible... I need healing!'],
+		low: ['How could I, DIO, have been damaged?!', 'Impossible... this cannot be!'],
 		roundLost: ['Maybe next time you\'ll actually damage me.', 'Is that all? MUDA!', 'Pathetic.'],
 		crash: ['Crashed into yourself? How amusing.', 'The wall wins. Not you.'],
 		playerStop: ['What?! You can move in stopped time?!', 'This power... it\'s the same as mine!'],
@@ -217,6 +217,10 @@
 			case 'dodge': tone(700, 0.12, 'sine', 0.05, 300); break;
 			case 'count': tone(660, 0.08, 'square', 0.05); break;
 			case 'go': tone(990, 0.2, 'square', 0.06, 1320); break;
+			case 'roundEnd': tone(440, 0.18, 'square', 0.06); tone(330, 0.18, 'square', 0.06, null, 0.2); tone(220, 0.4, 'square', 0.06, null, 0.4); break;
+			case 'win': [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i === 3 ? 0.5 : 0.14, 'square', 0.06, null, i * 0.13); }); break;
+			case 'tick': tone(1800, 0.03, 'square', 0.03); break;
+			case 'tock': tone(1300, 0.03, 'square', 0.03); break;
 		}
 	}
 
@@ -386,7 +390,7 @@
 		}
 		s.mode = 'roundEnd';
 		setTaunt(pick(reason === 'crash' ? TAUNTS.crash : TAUNTS.roundLost));
-		playClip('sounds/GenjiMadaMada.ogg');
+		sfx('roundEnd'); // "Mada mada" is saved for losing the whole fight
 		showOverlay(
 			'<h2>' + (reason === 'crash' ? 'You crashed!' : 'Time\'s up!') + '</h2>' +
 			'<p class="big">DIO has <b>' + s.dioHp + '</b> / ' + s.dioMaxHp + ' HP left.</p>' +
@@ -422,7 +426,7 @@
 		burst(s.dio.x, s.dio.y, '#ffd400', 60);
 		s.shake = 14;
 		setTaunt(pick(TAUNTS.win));
-		playClip('sounds/GenjiINeedHealing.ogg');
+		sfx('win');
 		showOverlay(
 			'<h2>You defeated DIO!</h2>' +
 			'<p class="big">Finished in round ' + s.round + ' on ' + s.cfg.label + '.</p>' +
@@ -615,7 +619,6 @@
 		if (!s.lowWarned && s.dioHp <= s.dioMaxHp * 0.35) {
 			s.lowWarned = true;
 			setTaunt(pick(TAUNTS.low));
-			playClip('sounds/GenjiINeedHealing.ogg');
 		} else if (Math.random() < 0.3) {
 			setTaunt(pick(TAUNTS.hit));
 		}
@@ -1132,10 +1135,38 @@
 		els.bannerLabel.textContent = label;
 		els.bannerSub.textContent = sub;
 		els.bannerPips.innerHTML = pips;
+		els.bannerClock.hidden = !inFight;
 		els.roundBanner.className = cls;
 		if (roundChanged && inFight) { // replay the pop when a new round starts
 			void els.roundBanner.offsetWidth;
 			els.roundBanner.classList.add('pop');
+		}
+	}
+
+	// Banner clock: a second hand that ticks once per second, a ring that empties
+	// as the round runs down, and colours for urgent time and both time stops.
+	var CLOCK_RING = 2 * Math.PI * 17;
+	function updateClock(inFight) {
+		if (!inFight) return;
+		var total = s.cfg.roundTime * 1000;
+		var left = Math.max(0, Math.min(total, s.timeLeft));
+		var secsLeft = Math.ceil(left / 1000);
+		var elapsed = Math.floor((total - left) / 1000);
+		var state = s.playerStop > 0 ? 'you' : (s.dioStop && s.dioStop.phase === 'freeze') ? 'dio' :
+			(secsLeft <= 10 && s.mode === 'playing') ? 'urgent' : '';
+		var label = state === 'you' ? secsLeft + 's \u2014 time stopped' :
+			state === 'dio' ? secsLeft + 's \u2014 ZA WARUDO' : secsLeft + 's left';
+		var key = elapsed + '|' + state + '|' + label + '|' + Math.round(left / 250);
+		if (hudCache.clock === key) return;
+		var prev = hudCache.clockElapsed;
+		hudCache.clock = key;
+		hudCache.clockElapsed = elapsed;
+		els.clockHand.setAttribute('transform', 'rotate(' + (elapsed % 60) * 6 + ' 20 20)');
+		els.clockRing.style.strokeDashoffset = String(CLOCK_RING * (1 - left / total));
+		els.clockText.textContent = label;
+		els.bannerClock.className = 'banner-clock' + (state ? ' clock-' + state : '');
+		if (s.mode === 'playing' && prev !== undefined && elapsed > prev && secsLeft <= 10 && secsLeft > 0) {
+			sfx(elapsed % 2 ? 'tick' : 'tock');
 		}
 	}
 
@@ -1150,6 +1181,7 @@
 		setText(els.hpText, 'hp', inFight ? s.dioHp + ' / ' + s.dioMaxHp + ' HP' : 'Full health');
 		setText(els.round, 'round', inFight ? s.round + ' / ' + ROUNDS : '–');
 		updateBanner(inFight);
+		updateClock(inFight);
 		var secs = inFight ? Math.ceil(Math.max(0, s.timeLeft) / 1000) : 0;
 		setText(els.timer, 'timer', inFight ? String(secs) : '–');
 		els.timer.classList.toggle('urgent', inFight && secs <= 10);
@@ -1347,7 +1379,7 @@
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
 			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'videoModal', 'videoSlot',
-			'miniHpFill', 'miniTimer', 'miniRound', 'roundBanner', 'bannerLabel', 'bannerPips', 'bannerSub'].forEach(function (id) {
+			'miniHpFill', 'miniTimer', 'miniRound', 'roundBanner', 'bannerLabel', 'bannerPips', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
 		els.portrait = document.getElementById('dioPortrait');

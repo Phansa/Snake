@@ -27,6 +27,19 @@
 			<div id="roundBanner" class="round-banner" aria-live="polite">
 				<span id="bannerLabel" class="banner-label">Choose a mode</span>
 				<span id="bannerPips" class="banner-pips"></span>
+				<div id="bannerClock" class="banner-clock" hidden>
+					<svg class="clock-svg" viewBox="0 0 40 40" aria-hidden="true">
+						<circle class="clock-face" cx="20" cy="20" r="17"></circle>
+						<circle id="clockRing" class="clock-ring" cx="20" cy="20" r="17" transform="rotate(-90 20 20)"></circle>
+						<g class="clock-ticks">
+							<line x1="20" y1="5" x2="20" y2="8"></line><line x1="35" y1="20" x2="32" y2="20"></line>
+							<line x1="20" y1="35" x2="20" y2="32"></line><line x1="5" y1="20" x2="8" y2="20"></line>
+						</g>
+						<line id="clockHand" class="clock-hand" x1="20" y1="20" x2="20" y2="7"></line>
+						<circle class="clock-pin" cx="20" cy="20" r="2"></circle>
+					</svg>
+					<span id="clockText" class="clock-text"></span>
+				</div>
 				<span id="bannerSub" class="banner-sub"></span>
 			</div>
 			<div id="dpad" class="dpad" aria-label="Touch controls">

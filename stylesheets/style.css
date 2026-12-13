@@ -216,6 +216,39 @@ body {
 	100% { transform: scale(1); }
 }
 
+/* Ticking clock inside the round banner */
+.banner-clock {
+	--clock: #40e0d0;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+}
+.banner-clock[hidden] { display: none; }
+.clock-svg { width: 44px; height: 44px; }
+.clock-face { fill: #0d0a1c; stroke: #333; stroke-width: 3; }
+.clock-ring {
+	fill: none;
+	stroke: var(--clock);
+	stroke-width: 3;
+	stroke-dasharray: 106.81;
+	transition: stroke-dashoffset 0.25s linear, stroke 0.3s;
+}
+.clock-ticks line { stroke: #777; stroke-width: 1.5; }
+.clock-hand { stroke: var(--clock); stroke-width: 2.2; stroke-linecap: round; transition: stroke 0.3s; }
+.clock-pin { fill: var(--clock); }
+.clock-text { font-size: 1.15rem; font-weight: bold; color: var(--clock); min-width: 4em; text-align: left; }
+.banner-clock.clock-urgent { --clock: #ff4040; }
+.banner-clock.clock-urgent .clock-svg { animation: clock-throb 1s infinite; }
+.banner-clock.clock-you { --clock: #c77dff; }
+.banner-clock.clock-you .clock-face { fill: #2a1050; }
+.banner-clock.clock-dio { --clock: #ffd400; }
+.banner-clock.clock-dio .clock-face { fill: #3a2c00; }
+.banner-clock.clock-dio .clock-svg { animation: clock-shake 0.15s infinite; }
+@keyframes clock-throb { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes clock-shake { 0% { transform: translateX(-1px); } 50% { transform: translateX(1px); } 100% { transform: translateX(-1px); } }
+
 /* Touch pad: shown on touch devices */
 .dpad {
 	display: none;
