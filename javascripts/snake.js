@@ -1099,6 +1099,46 @@
 		p.classList.add('hit');
 	}
 
+	function updateBanner(inFight) {
+		var label, sub, cls = 'round-banner';
+		if (!inFight) {
+			label = 'Choose a mode';
+			sub = '';
+		} else if (s.mode === 'victory') {
+			label = 'DIO defeated!';
+			sub = 'Won in round ' + s.round + ' of ' + ROUNDS + ' on ' + s.cfg.label;
+			cls += ' won';
+		} else if (s.mode === 'defeat') {
+			label = 'DIO wins';
+			sub = 'All ' + ROUNDS + ' rounds used on ' + s.cfg.label;
+		} else {
+			label = s.round === ROUNDS ? 'Final round' : 'Round ' + s.round + ' of ' + ROUNDS;
+			if (s.round === ROUNDS) cls += ' final';
+			sub = s.mode === 'paused' ? 'Paused' :
+				s.mode === 'roundEnd' ? 'Round ' + s.round + ' over \u2014 get ready for round ' + (s.round + 1) :
+				s.mode === 'countdown' ? 'Get ready\u2026' : s.cfg.label + ' mode';
+		}
+		var pips = '';
+		if (inFight) {
+			for (var i = 1; i <= ROUNDS; i++) {
+				pips += '<i class="' + (i < s.round ? 'done' : i === s.round ? 'now' : '') + '"></i>';
+			}
+		}
+		var key = label + '|' + sub + '|' + pips + '|' + cls;
+		if (hudCache.banner === key) return;
+		var roundChanged = hudCache.bannerRound !== s.round;
+		hudCache.banner = key;
+		hudCache.bannerRound = s.round;
+		els.bannerLabel.textContent = label;
+		els.bannerSub.textContent = sub;
+		els.bannerPips.innerHTML = pips;
+		els.roundBanner.className = cls;
+		if (roundChanged && inFight) { // replay the pop when a new round starts
+			void els.roundBanner.offsetWidth;
+			els.roundBanner.classList.add('pop');
+		}
+	}
+
 	function updateHud() {
 		var inFight = s.mode !== 'menu';
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
@@ -1109,6 +1149,7 @@
 		els.portrait.classList.toggle('low', inFight && pct <= 0.35);
 		setText(els.hpText, 'hp', inFight ? s.dioHp + ' / ' + s.dioMaxHp + ' HP' : 'Full health');
 		setText(els.round, 'round', inFight ? s.round + ' / ' + ROUNDS : '–');
+		updateBanner(inFight);
 		var secs = inFight ? Math.ceil(Math.max(0, s.timeLeft) / 1000) : 0;
 		setText(els.timer, 'timer', inFight ? String(secs) : '–');
 		els.timer.classList.toggle('urgent', inFight && secs <= 10);
@@ -1306,7 +1347,7 @@
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
 			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'videoModal', 'videoSlot',
-			'miniHpFill', 'miniTimer', 'miniRound'].forEach(function (id) {
+			'miniHpFill', 'miniTimer', 'miniRound', 'roundBanner', 'bannerLabel', 'bannerPips', 'bannerSub'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
 		els.portrait = document.getElementById('dioPortrait');
