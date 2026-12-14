@@ -12,9 +12,9 @@ A snake fight against DIO. Website can be found at https://phansa.github.io/Snak
 - Red lanes warn that DIO is throwing knives. A knife to the head costs time; one to the body cuts your tail off.
 - When DIO shouts "ZA WARUDO!" he stops time: you freeze while he repositions and surrounds you with knives.
 - Grab the gold clock to stop time yourself. DIO, his knives and the clock freeze, your hits deal +1 damage, and you can smash knives.
-- Press F (or ★ on phones) for Star Finger: Star Platinum's finger strikes DIO wherever he is and gives +1 second, then recharges (12/15/20 seconds by mode).
-- If DIO's ZA WARUDO knives surround you, there's a 20% chance Jotaro's book under his coat blocks them all.
-- Once per fight DIO drops a Road Roller: most of the board turns red for 3 seconds and only a two-column green lane is safe. Get caught and you lose time and half your snake; your time stop can't block it.
+- When DIO stops time, about 1 in 5 times Jotaro has a book under his coat (as in the show): a glowing book appears and the knives stick in it instead of you.
+- Grab the yellow star power-up: it hits DIO, adds 1 second, and makes you invincible for 2 seconds.
+- Once per fight DIO drops a Road Roller: most of the board turns red for 3 seconds and only a two-column green lane is safe. Get caught and you lose time and half your snake; your time stop can't block it, only star invincibility can.
 - Drain DIO's health before the 3-minute clock runs out. He gets faster and more aggressive every minute.
 - P or Esc pauses. Hi-scores are saved per difficulty in your browser.
 

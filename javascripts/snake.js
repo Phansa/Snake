@@ -26,6 +26,8 @@
 	var START_LENGTH = 3;
 	var COUNTDOWN_MS = 2100;
 	var DIO_WARN_MS = 900;
+	var STAR_INVULN_MS = 2000; // invincibility after grabbing the star
+	var TURN_EARLY = 0.35;   // fraction of a tick after which a turn steps immediately
 	var COMBO_MS = 4000;     // hit DIO again within this to build a combo
 	var COMBO_MAX_BONUS = 4;
 
@@ -36,7 +38,7 @@
 			tick: 150, minTick: 100, hp: 25,
 			attackEvery: 7000, stopChance: 0.2, knives: 1, knifeSpeed: 7, knifeWarn: 1000,
 			dioStopMs: 1200, dodge: 0, crashPenalty: 3, rollerPenalty: 4,
-			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000, fingerCd: 12000
+			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000, starEvery: 12000
 		},
 		medium: {
 			label: 'Medium',
@@ -44,7 +46,7 @@
 			tick: 120, minTick: 75, hp: 35,
 			attackEvery: 5000, stopChance: 0.3, knives: 2, knifeSpeed: 9, knifeWarn: 800,
 			dioStopMs: 1600, dodge: 0.2, crashPenalty: 5, rollerPenalty: 6,
-			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000, fingerCd: 15000
+			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000, starEvery: 15000
 		},
 		hard: {
 			label: 'Hard',
@@ -52,7 +54,7 @@
 			tick: 105, minTick: 70, hp: 40,
 			attackEvery: 4300, stopChance: 0.35, knives: 2, knifeSpeed: 10, knifeWarn: 750,
 			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 7,
-			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, fingerCd: 17000
+			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, starEvery: 16000
 		}
 	};
 
@@ -68,7 +70,7 @@
 		rollerHit: ['WRYYYYY!', 'Crushed like an insect!'],
 		rollerMiss: ['WHAT?! You dodged the Road Roller?!'],
 		book: ['A BOOK?! You blocked my knives with a BOOK?!', 'Curse you and your reading habits, JoJo!'],
-		finger: ['GAH! That finger!', 'Star Platinum... you insolent Stand!'],
+		finger: ['GAH! That star... what is this power?!', 'Star Platinum... you insolent Stand!'],
 		crash: ['Crashed into yourself? How amusing.', 'The wall wins. Not you.'],
 		playerStop: ['What?! You can move in stopped time?!', 'This power... it\'s the same as mine!'],
 		win: ['NOOOOO! How could I, DIO, lose?!'],
@@ -142,7 +144,10 @@
 			hits: 0,
 			combo: 0,
 			comboT: 0,
-			fingerCd: 0,       // Star Finger cooldown left (ms)
+			star: null,        // Star Finger pickup on the board
+			invuln: 0,         // ms of star invincibility left
+			bestCombo: 0,
+			starTimer: 0,
 			finger: null,      // the Star Finger animation
 			bookShield: false, // this ZA WARUDO volley will be blocked by Jotaro's book
 			speech: null,      // Jotaro's speech bubble
@@ -403,7 +408,12 @@
 		s.dioMaxHp = s.cfg.hp;
 		s.dioHp = s.cfg.hp;
 		s.dioHpGhost = s.cfg.hp;
-		s.fingerCd = s.cfg.fingerCd / 2;
+		s.star = null;
+		s.starTimer = s.cfg.starEvery * 0.7;
+		s.invuln = 0;
+		s.combo = 0;
+		s.comboT = 0;
+		s.bestCombo = 0;
 		s.timeLeft = FIGHT_MS;
 		// One Road Roller per fight, at a random moment between 0:30 and 2:30 in.
 		s.rollerAt = 30000 + Math.random() * 120000;
@@ -612,8 +622,8 @@
 		}
 		if (s.mode !== 'playing') return;
 
-		if (s.fingerCd > 0) s.fingerCd -= dt;
 		if (s.comboT > 0 && (s.comboT -= dt) <= 0) s.combo = 0;
+		if (s.invuln > 0) s.invuln -= dt;
 
 		if (!worldFrozen) {
 			updateWarnings(dt);
@@ -635,6 +645,13 @@
 			s.powerTimer -= dt;
 			if (s.powerTimer <= 0) spawnPower();
 		}
+
+		if (s.star) {
+			if (!worldFrozen && (s.star.ttl -= dt) <= 0) s.star = null;
+		} else if (!dioFreeze) {
+			s.starTimer -= dt;
+			if (s.starTimer <= 0) spawnStar();
+		}
 	}
 
 	function step() {
@@ -643,8 +660,12 @@
 		var d = DIRS[s.dir];
 		var nx = h.x + d.x, ny = h.y + d.y;
 
+		if (s.invuln > 0) { // star power: wrap through walls, slip through your tail
+			nx = (nx + COLS) % COLS;
+			ny = (ny + ROWS) % ROWS;
+		}
 		if (!inBoard(nx, ny)) { crash(); return; }
-		var checkLen = s.grow > 0 ? s.snake.length : s.snake.length - 1;
+		var checkLen = s.invuln > 0 ? 0 : (s.grow > 0 ? s.snake.length : s.snake.length - 1);
 		for (var i = 0; i < checkLen; i++) {
 			if (s.snake[i].x === nx && s.snake[i].y === ny) { crash(); return; }
 		}
@@ -653,6 +674,7 @@
 		if (s.grow > 0) s.grow -= 1; else s.snake.pop();
 
 		if (s.power && s.power.x === nx && s.power.y === ny) pickupPower();
+		if (s.star && s.star.x === nx && s.star.y === ny) { starFinger(); if (s.mode !== 'playing') return; }
 		if (nx === s.dio.x && ny === s.dio.y) hitDio();
 		else maybeDodge();
 	}
@@ -673,6 +695,7 @@
 	function hitDio() {
 		s.combo = s.comboT > 0 ? s.combo + 1 : 1;
 		s.comboT = COMBO_MS;
+		if (s.combo > s.bestCombo) s.bestCombo = s.combo;
 		var bonus = Math.min(COMBO_MAX_BONUS, s.combo - 1);
 		var dmg = hitPower() + bonus;
 		s.dioHp = Math.max(0, s.dioHp - dmg);
@@ -791,7 +814,7 @@
 				bookBlock(cx, cy);
 				continue;
 			}
-			if (s.playerStop > 0) { // in your own stopped time, you smash knives
+			if (s.playerStop > 0 || s.invuln > 0) { // stopped time or star power: you smash knives
 				s.score += 5;
 				sfx('deflect');
 				burst(cx, cy, '#ddd', 8);
@@ -865,23 +888,30 @@
 	}
 
 	// ---------------------------------------------------------- Star Finger
-	// Star Platinum's finger shoots across the board and strikes DIO wherever he
-	// is: a normal hit plus a bonus second. Then it needs to cool down.
+	// A star appears on the board now and then. Run over it and Star Platinum's
+	// finger shoots across the board to strike DIO wherever he is: a normal hit
+	// plus a bonus second.
 
-	function fingerReady() { return s.mode === 'playing' && s.fingerCd <= 0; }
+	function spawnStar() {
+		var c = freeCell(3);
+		s.starTimer = s.cfg.starEvery * (0.8 + Math.random() * 0.4);
+		if (same(c, s.dio) || (s.power && same(c, s.power))) return;
+		s.star = { x: c.x, y: c.y, ttl: 8000, max: 8000 };
+		sfx('spawn');
+	}
 
 	function starFinger() {
-		if (!fingerReady()) return;
-		if (s.dioStop && s.dioStop.phase === 'freeze') return; // can't move in DIO's stopped time
+		s.star = null;
+		s.starTimer = s.cfg.starEvery * (0.8 + Math.random() * 0.4);
 		var h = head();
 		s.finger = {
 			x1: h.x * CELL + CELL / 2, y1: h.y * CELL + CELL / 2,
 			x2: s.dio.x * CELL + CELL / 2, y2: s.dio.y * CELL + CELL / 2,
 			life: 500, max: 500
 		};
-		s.fingerCd = s.cfg.fingerCd;
 		sfx('finger');
-		floatText(s.finger.x1, s.finger.y1 - 18, 'STAR FINGER!', '#c77dff', 18, 900);
+		floatText(s.finger.x1, s.finger.y1 - 18, 'STAR POWER!', '#ffe14d', 18, 900);
+		s.invuln = STAR_INVULN_MS;
 		s.timeLeft += FINGER_TIME_BONUS;
 		floatText(s.finger.x2, s.finger.y2 - 30, '+1s', '#4dff88', 18, 900);
 		hitDio();
@@ -935,6 +965,7 @@
 			r.cracks.push({ x: x * CELL + rand(CELL), y: y * CELL + rand(CELL), a: Math.random() * Math.PI * 2, len: 10 + rand(26) });
 		}
 		if (s.power && rollerZone(s.power.x)) s.power = null;
+		if (s.star && rollerZone(s.star.x)) s.star = null;
 
 		var hit = -1;
 		for (var i = 0; i < s.snake.length; i++) {
@@ -942,6 +973,11 @@
 		}
 		var h = head();
 		var hx = h.x * CELL + CELL / 2, hy = h.y * CELL;
+		if (hit >= 0 && s.invuln > 0) {
+			burst(h.x, h.y, '#ffe14d', 24);
+			floatText(hx, hy, 'INVINCIBLE!', '#ffe14d', 20, 1100);
+			hit = -2; // shrugged off
+		}
 		if (hit === 0) {
 			// Unblockable: it even ends your time stop.
 			if (s.playerStop > 0) {
@@ -962,7 +998,7 @@
 			s.grow = 0;
 			floatText(hx, hy, 'Tail crushed! -' + lost, '#ff9f40', 18, 1100);
 			setTaunt(pick(TAUNTS.rollerHit));
-		} else {
+		} else if (hit === -1) {
 			s.score += 50;
 			sfx('dodged');
 			floatText(hx, hy, 'DODGED! +50', '#4dff88', 20, 1200);
@@ -1079,6 +1115,7 @@
 		if (s.mode !== 'menu') {
 			drawWarnings(now);
 			drawPower(now);
+			drawStar(now);
 			drawAfterimages();
 			drawDio(now);
 			drawRollerZone(now);
@@ -1140,6 +1177,35 @@
 		ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - r + 3);
 		ctx.moveTo(cx, cy); ctx.lineTo(cx + r - 4, cy);
 		ctx.stroke();
+	}
+
+	function drawStar(now) {
+		if (!s.star) return;
+		var st = s.star;
+		if (st.ttl < 2000 && Math.floor(now / 120) % 2 === 0) return;
+		var cx = st.x * CELL + CELL / 2, cy = st.y * CELL + CELL / 2;
+		var R = 11, rIn = R * 0.48, rot = 0;
+		cy += Math.sin(now / 160) * 2; // bob
+		ctx.save();
+		ctx.shadowColor = '#fff3a0';
+		ctx.shadowBlur = 16;
+		ctx.beginPath();
+		for (var i = 0; i < 10; i++) {
+			var rad = i % 2 ? rIn : R, a = rot - Math.PI / 2 + i * Math.PI / 5;
+			ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+		}
+		ctx.closePath();
+		ctx.fillStyle = '#ffd21f';
+		ctx.fill();
+		ctx.shadowBlur = 0;
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = '#b86b00';
+		ctx.stroke();
+		// two little eyes
+		ctx.fillStyle = '#1a1a1a';
+		ctx.fillRect(cx - 3.5, cy - 3, 2, 5);
+		ctx.fillRect(cx + 1.5, cy - 3, 2, 5);
+		ctx.restore();
 	}
 
 	function drawDioSprite(x, y, alpha) {
@@ -1242,11 +1308,16 @@
 		if (s.grace > 0 && Math.floor(now / 90) % 2 === 0) return;
 		var n = s.snake.length;
 		var stopped = s.playerStop > 0;
+		var starPower = s.invuln > 0;
 		for (var i = n - 1; i >= 1; i--) {
 			var seg = s.snake[i];
 			var t = n > 1 ? i / (n - 1) : 0;
 			var px = seg.x * CELL, py = seg.y * CELL;
-			if (stopped) {
+			if (starPower) { // rainbow flash
+				ctx.fillStyle = 'hsl(' + Math.round((now / 2 + i * 40) % 360) + ', 95%, 58%)';
+				ctx.shadowColor = '#fff6a0';
+				ctx.shadowBlur = 10;
+			} else if (stopped) {
 				ctx.fillStyle = 'hsl(275, 85%, ' + Math.round(62 - t * 22) + '%)';
 				ctx.shadowColor = '#c77dff';
 				ctx.shadowBlur = 8;
@@ -1564,6 +1635,7 @@
 				ctx.font = 'bold 16px sans-serif';
 				ctx.strokeText('You are frozen ' + (s.dioStop.t / 1000).toFixed(1) + 's', W / 2, 72);
 				ctx.fillText('You are frozen ' + (s.dioStop.t / 1000).toFixed(1) + 's', W / 2, 72);
+				if (s.bookShield) drawBookTell(now);
 			}
 		}
 		if (s.playerStop > 0) {
@@ -1577,6 +1649,62 @@
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
 			ctx.fillText('TIME STOP ' + (s.playerStop / 1000).toFixed(1) + 's', W / 2, H - 18);
+		}
+		drawBoardMeters();
+	}
+
+	// When Jotaro's book will save him, show it: a book tucked under his coat on
+	// the snake's head, and a line saying why the knives won't land.
+	function drawBookTell(now) {
+		var h = head();
+		var bx = h.x * CELL + CELL / 2 + 8, by = h.y * CELL + CELL - 2 + Math.sin(now / 120) * 1.5;
+		ctx.save();
+		ctx.translate(bx, by);
+		ctx.rotate(-0.25);
+		ctx.shadowColor = '#fff3c4';
+		ctx.shadowBlur = 10;
+		ctx.fillStyle = '#7a1f1f'; // cover
+		ctx.fillRect(-7, -9, 14, 18);
+		ctx.shadowBlur = 0;
+		ctx.fillStyle = '#f5e6c8'; // pages
+		ctx.fillRect(4, -8, 2.5, 16);
+		ctx.strokeStyle = '#ffd400';
+		ctx.lineWidth = 1;
+		ctx.strokeRect(-7, -9, 14, 18);
+		ctx.restore();
+		ctx.font = 'bold 14px sans-serif';
+		ctx.lineWidth = 4;
+		ctx.strokeStyle = '#000';
+		ctx.fillStyle = '#f5e6c8';
+		ctx.strokeText('...but Jotaro has a book under his coat!', W / 2, 98);
+		ctx.fillText('...but Jotaro has a book under his coat!', W / 2, 98);
+	}
+
+	// Combo and star-power meters along the bottom of the board, stacked above
+	// the TIME STOP label when that is showing.
+	function drawBoardMeters() {
+		if (s.mode !== 'playing' && s.mode !== 'paused') return;
+		var y = s.playerStop > 0 ? H - 44 : H - 18;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		if (s.invuln > 0) {
+			ctx.fillStyle = 'hsl(' + Math.round((performance.now() / 3) % 360) + ', 95%, 65%)';
+			ctx.font = 'bold 16px sans-serif';
+			ctx.fillText('★ INVINCIBLE ' + (s.invuln / 1000).toFixed(1) + 's', W / 2, y);
+			y -= 26;
+		}
+		if (s.comboT > 0 && s.combo > 1) {
+			var k = s.comboT / COMBO_MS, bw = 120;
+			ctx.fillStyle = 'rgba(0,0,0,0.45)';
+			roundRect(W / 2 - bw / 2 - 8, y - 16, bw + 16, 30, 7);
+			ctx.fill();
+			ctx.fillStyle = '#ffb347';
+			ctx.font = 'bold 14px sans-serif';
+			ctx.fillText('COMBO x' + s.combo + '  +' + Math.min(COMBO_MAX_BONUS, s.combo - 1) + ' dmg', W / 2, y - 4);
+			ctx.fillStyle = 'rgba(255,255,255,0.15)';
+			ctx.fillRect(W / 2 - bw / 2, y + 7, bw, 4);
+			ctx.fillStyle = k < 0.3 ? '#ff5050' : '#ffd400';
+			ctx.fillRect(W / 2 - bw / 2, y + 7, bw * k, 4);
 		}
 	}
 
@@ -1698,20 +1826,21 @@
 		}
 	}
 
-	function updateFingerMeter(inFight) {
-		var ready = inFight && s.fingerCd <= 0;
-		var text = !inFight ? '' : ready ? 'READY \u2014 press F' : Math.ceil(s.fingerCd / 1000) + 's';
-		var key = inFight + '|' + text;
-		if (hudCache.finger === key) return;
-		hudCache.finger = key;
-		els.fingerMeter.hidden = !inFight;
-		els.fingerState.textContent = text;
-		els.fingerMeter.classList.toggle('ready', ready);
-		els.fingerBtn.classList.toggle('ready', ready);
+	function updateComboMeter(inFight) {
+		var live = s.comboT > 0 && s.combo > 0;
+		var key = inFight + '|' + (live ? s.combo : 0) + '|' + s.bestCombo;
+		els.comboFill.style.width = live ? (100 * s.comboT / COMBO_MS).toFixed(1) + '%' : '0';
+		if (hudCache.combo === key) return;
+		hudCache.combo = key;
+		els.comboMeter.hidden = !inFight;
+		els.comboCount.textContent = live ? 'x' + s.combo + (s.combo > 1 ? '  (+' + Math.min(COMBO_MAX_BONUS, s.combo - 1) + ' dmg)' : '') : '\u2013';
+		els.comboBest.textContent = 'x' + s.bestCombo;
+		els.comboMeter.classList.toggle('hot', live && s.combo > 1);
 	}
 
 	function updateHud() {
 		var inFight = s.mode !== 'menu';
+		updateComboMeter(inFight);
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
 		var w = Math.round(pct * 100) + '%';
 		if (hudCache.hpw !== w) { hudCache.hpw = w; els.hpFill.style.width = w; els.miniHpFill.style.width = w; }
@@ -1724,7 +1853,6 @@
 		setText(els.round, 'round', inFight ? String(s.hits) : '–');
 		updateBanner(inFight);
 		updateClock(inFight);
-		updateFingerMeter(inFight);
 		var secs = inFight ? Math.ceil(Math.max(0, s.timeLeft) / 1000) : 0;
 		setText(els.timer, 'timer', inFight ? formatTime(s.timeLeft) : '–');
 		els.timer.classList.toggle('urgent', inFight && secs <= 10);
@@ -1821,7 +1949,15 @@
 		if (s.mode !== 'playing' && s.mode !== 'countdown') return;
 		var last = s.queue.length ? s.queue[s.queue.length - 1] : s.dir;
 		if (name === last || OPPOSITE[name] === last) return;
-		if (s.queue.length < 2) s.queue.push(name);
+		if (s.queue.length >= 2) return;
+		s.queue.push(name);
+		// Snappy turns: if this step is already a third done, take it now
+		// instead of waiting out the rest of the tick.
+		if (s.mode === 'playing' && s.queue.length === 1 && s.grace <= 0 &&
+			!(s.dioStop && s.dioStop.phase === 'freeze') && s.tickAcc >= s.tickMs * TURN_EARLY) {
+			s.tickAcc = 0;
+			step();
+		}
 	}
 
 	var KEYMAP = {
@@ -1851,10 +1987,6 @@
 				if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#overlay')) return;
 				e.preventDefault();
 				primaryAction();
-				break;
-			case 'KeyF':
-				e.preventDefault();
-				starFinger();
 				break;
 			case 'KeyP':
 			case 'Escape':
@@ -1887,21 +2019,38 @@
 		}, { passive: false });
 		canvas.addEventListener('touchend', function () { start = null; });
 
-		document.getElementById('dpad').addEventListener('pointerdown', function (e) {
-			var btn = e.target.closest('button');
-			if (!btn) return;
+		// Touch is handled on touchstart: cancelling it is what stops iOS from
+		// selecting text, zooming or scrolling when the pad is tapped quickly or
+		// held, which would swallow the next taps. Mouse and pen use pointerdown.
+		var pad = document.getElementById('dpad');
+		pad.addEventListener('touchstart', function (e) {
 			e.preventDefault();
+			for (var i = 0; i < e.changedTouches.length; i++) {
+				var t = e.changedTouches[i];
+				var el = document.elementFromPoint(t.clientX, t.clientY) || e.target;
+				padPress(el.closest ? el.closest('button') : null);
+			}
+		}, { passive: false });
+		pad.addEventListener('pointerdown', function (e) {
+			if (e.pointerType === 'touch') return;
+			e.preventDefault();
+			padPress(e.target.closest('button'));
+		});
+		pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+		function padPress(btn) {
+			if (!btn || !pad.contains(btn)) return;
 			audioCtx();
 			var d = btn.getAttribute('data-dir');
 			if (d === 'action') {
 				if (s.mode === 'playing' || s.mode === 'countdown' || s.mode === 'paused') togglePause();
 				else primaryAction();
-			} else if (d === 'finger') {
-				starFinger();
 			} else {
 				queueDir(d);
 			}
-		});
+			btn.classList.add('pressed');
+			setTimeout(function () { btn.classList.remove('pressed'); }, 120);
+		}
 	}
 
 	// ---------------------------------------------------------------- main
@@ -1928,7 +2077,7 @@
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
 			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText', 'videoModal', 'videoSlot',
-			'miniHpFill', 'miniTimer', 'fingerMeter', 'fingerState', 'fingerBtn', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
+			'miniHpFill', 'miniTimer', 'comboMeter', 'comboCount', 'comboFill', 'comboBest', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
 		els.portrait = document.getElementById('dioPortrait');
