@@ -2778,6 +2778,73 @@
 	}
 
 	var INTRO_SCENES = [
+		{ ms: 4200, draw: function (lt, p) { // the opening: alone in a prison cell, behind bars
+			ctx.fillStyle = '#1c2230'; // the cell wall
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.strokeStyle = 'rgba(255,255,255,0.05)'; // bricks
+			ctx.lineWidth = 1;
+			for (var row = 0; row < 14; row++) {
+				ctx.beginPath(); ctx.moveTo(0, row * 24 + 0.5); ctx.lineTo(W, row * 24 + 0.5); ctx.stroke();
+				for (var col = 0; col < 9; col++) {
+					var bx = col * 50 + (row % 2) * 25 + 0.5;
+					ctx.beginPath(); ctx.moveTo(bx, row * 24); ctx.lineTo(bx, row * 24 + 24); ctx.stroke();
+				}
+			}
+			ctx.fillStyle = '#141824'; // the floor
+			ctx.fillRect(-20, 300, W + 40, 120);
+			// A small barred window high up, and its beam of light across the cell.
+			ctx.fillStyle = '#9fb4d8';
+			ctx.fillRect(250, 40, 70, 46);
+			ctx.fillStyle = '#1c2230';
+			for (var wb = 0; wb < 4; wb++) ctx.fillRect(258 + wb * 17, 40, 4, 46);
+			var beam = ctx.createLinearGradient(285, 86, 200, 320);
+			beam.addColorStop(0, 'rgba(190,210,255,0.28)');
+			beam.addColorStop(1, 'rgba(190,210,255,0)');
+			ctx.fillStyle = beam;
+			ctx.beginPath(); ctx.moveTo(250, 86); ctx.lineTo(320, 86); ctx.lineTo(260, 330); ctx.lineTo(120, 330); ctx.closePath(); ctx.fill();
+			// A faint purple glow stirs behind him.
+			var stir = Math.max(0, Math.min(1, (lt - 1400) / 1600));
+			if (stir > 0) {
+				var aura = ctx.createRadialGradient(170, 220, 10, 170, 220, 110);
+				aura.addColorStop(0, 'rgba(155,92,255,' + (0.35 * stir) + ')');
+				aura.addColorStop(1, 'rgba(155,92,255,0)');
+				ctx.fillStyle = aura;
+				ctx.fillRect(40, 90, 260, 260);
+			}
+			// The bench, and a dark silhouette sitting on it, head down, elbows on knees.
+			ctx.fillStyle = '#3a3226';
+			ctx.fillRect(90, 268, 170, 12);
+			ctx.fillRect(98, 280, 8, 22); ctx.fillRect(244, 280, 8, 22);
+			var sx = 172, sy = 268, breathe = Math.sin(lt / 600) * 1.5;
+			ctx.strokeStyle = '#07090f';
+			ctx.fillStyle = '#07090f';
+			ctx.lineWidth = 7;
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			ctx.beginPath();
+			ctx.moveTo(sx, sy - 2); ctx.lineTo(sx + 26, sy - 2); ctx.lineTo(sx + 30, sy + 32); // two legs, bent at the knee
+			ctx.moveTo(sx, sy - 2); ctx.lineTo(sx + 18, sy); ctx.lineTo(sx + 16, sy + 32);
+			ctx.moveTo(sx, sy - 2); ctx.lineTo(sx + 6, sy - 46 + breathe); // body, hunched forward
+			ctx.moveTo(sx + 5, sy - 40 + breathe); ctx.lineTo(sx + 24, sy - 8); // two arms, elbows on knees
+			ctx.moveTo(sx + 5, sy - 40 + breathe); ctx.lineTo(sx + 18, sy - 10);
+			ctx.stroke();
+			ctx.beginPath(); ctx.arc(sx + 14, sy - 58 + breathe, 12, 0, Math.PI * 2); ctx.fill(); // head, bowed
+			// Cell bars across the front of everything.
+			for (var bar = 0; bar < 9; bar++) {
+				var x = 14 + bar * 47;
+				var g = ctx.createLinearGradient(x, 0, x + 12, 0);
+				g.addColorStop(0, '#2b2f38');
+				g.addColorStop(0.5, '#6b7280');
+				g.addColorStop(1, '#2b2f38');
+				ctx.fillStyle = g;
+				ctx.fillRect(x, -20, 12, H + 40);
+			}
+			ctx.fillStyle = '#3a3f4a'; // cross bars
+			ctx.fillRect(-20, 54, W + 40, 10);
+			ctx.fillRect(-20, 336, W + 40, 10);
+			if (lt > 900) introText('Locked up... and it\'s his own choice.', W / 2, 380, 17, '#d8dcff', { shadow: '#000', italic: true, alpha: (lt - 900) / 600 });
+			if (lt > 2400) introText('Something is with him.', W / 2, 26, 16, '#c9a6ff', { shadow: '#000', italic: true, alpha: (lt - 2400) / 600 });
+		} },
 		{ ms: 3500, draw: function (lt, p, now) { // STAND PROUD slams in
 			ctx.fillStyle = '#050008';
 			ctx.fillRect(-20, -20, W + 40, H + 40);
