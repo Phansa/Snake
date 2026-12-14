@@ -2397,7 +2397,7 @@
 			spiritGhost(205, 236 + (1 - rise) * 50, 1.35, 'star', lt, 0, { alpha: rise * 0.85, noFade: true }); // behind Jotaro
 			// Three plain stick figures near the middle, looking down at the photo below them.
 			var GY = 250; // where their feet are
-			function friend(x, k, color, reach, jotaro, hat) {
+			function friend(x, k, color, reach, jotaro, hat, band) {
 				ctx.save();
 				ctx.strokeStyle = color;
 				ctx.fillStyle = color;
@@ -2425,8 +2425,17 @@
 				ctx.fillStyle = '#fff'; // eyes glancing down toward the photo
 				ctx.fillRect(x + reach * 4 * k - 1.5 * k, GY - 96 * k, 3 * k, 3 * k);
 				if (hat) bucketHat(x, GY - 98 * k, 13 * k, -0.06);
+				if (band) { // a plain red cloth headband, its knot tails fluttering behind
+					var hr = 13 * k, by = GY - 98 * k - hr * 0.45, flap = Math.sin(lt / 140) * 3;
+					ctx.fillStyle = '#c0392b';
+					ctx.fillRect(x - hr, by - 3 * k, hr * 2, 6 * k);
+					ctx.beginPath();
+					ctx.moveTo(x - hr, by - 2 * k); ctx.lineTo(x - hr - 12 * k, by - 6 * k + flap); ctx.lineTo(x - hr - 10 * k, by + 1 * k + flap); ctx.closePath();
+					ctx.moveTo(x - hr, by + 1 * k); ctx.lineTo(x - hr - 9 * k, by + 7 * k - flap); ctx.lineTo(x - hr - 5 * k, by + 9 * k - flap); ctx.closePath();
+					ctx.fill();
+				}
 			}
-			friend(110, 1.0, '#8e3b2a', 1);
+			friend(110, 1.0, '#8e3b2a', 1, false, false, true);
 			friend(300, 1.0, '#5b4a3a', -1, false, true);
 			friend(205, 1.1, '#1d2b5c', 0.3, true);
 			// The instant photo at the bottom of the screen, tilting into view.
