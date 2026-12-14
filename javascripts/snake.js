@@ -37,7 +37,7 @@
 			desc: 'Slow snake, a gentle DIO. Crashing costs a few seconds.',
 			tick: 150, minTick: 100, hp: 25,
 			attackEvery: 7000, stopChance: 0.2, knives: 1, knifeSpeed: 7, knifeWarn: 1000,
-			dioStopMs: 1200, dodge: 0, crashPenalty: 3, rollerPenalty: 4,
+			dioStopMs: 1200, dodge: 0, crashPenalty: 3, rollerPenalty: 20,
 			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000, starEvery: 12000
 		},
 		medium: {
@@ -45,7 +45,7 @@
 			desc: 'Faster snake, more knives, and DIO sometimes dodges.',
 			tick: 120, minTick: 75, hp: 35,
 			attackEvery: 5000, stopChance: 0.3, knives: 2, knifeSpeed: 9, knifeWarn: 800,
-			dioStopMs: 1600, dodge: 0.2, crashPenalty: 5, rollerPenalty: 6,
+			dioStopMs: 1600, dodge: 0.2, crashPenalty: 5, rollerPenalty: 30,
 			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000, starEvery: 15000
 		},
 		hard: {
@@ -53,7 +53,7 @@
 			desc: 'Fast and tough. DIO dodges more, and every crash costs 6 seconds.',
 			tick: 105, minTick: 70, hp: 40,
 			attackEvery: 4300, stopChance: 0.35, knives: 2, knifeSpeed: 10, knifeWarn: 750,
-			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 7,
+			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 30,
 			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, starEvery: 16000
 		}
 	};
@@ -688,8 +688,19 @@
 		s.timeLeft -= s.cfg.crashPenalty * 1000;
 		floatText(h.x * CELL + CELL / 2, h.y * CELL, '-' + s.cfg.crashPenalty + 's', '#ff5050', 20, 900);
 		setTaunt(pick(TAUNTS.crash));
+		breakCombo();
 		resetSnake();
 		s.grace = 600;
+	}
+
+	// Taking a hit or losing length breaks your combo.
+	function breakCombo() {
+		if (s.combo > 1) {
+			var h = head();
+			floatText(h.x * CELL + CELL / 2, h.y * CELL - 22, 'Combo broken!', '#ff8c1a', 14, 900);
+		}
+		s.combo = 0;
+		s.comboT = 0;
 	}
 
 	function hitDio() {
@@ -827,6 +838,7 @@
 				var lost = Math.min(2, s.snake.length - 2);
 				if (lost > 0) s.snake.length -= lost;
 				s.timeLeft -= s.cfg.knifePenalty * 1000;
+				breakCombo();
 				sfx('hurt');
 				s.shake = 8;
 				s.flash = { color: 'rgba(255,0,0,0.3)', life: 200, max: 200 };
@@ -836,6 +848,7 @@
 				var cut = s.snake.length - seg;
 				s.snake.length = Math.max(seg, 2);
 				s.grow = 0;
+				breakCombo();
 				sfx('cut');
 				s.shake = 5;
 				burst(cx, cy, '#2ecc40', 10);
@@ -985,6 +998,7 @@
 				floatText(W / 2, H / 2 + 34, 'Your time stop can\'t block it!', '#e0c8ff', 15, 1300);
 			}
 			s.timeLeft -= s.cfg.rollerPenalty * 1000;
+			breakCombo();
 			var keep = Math.max(2, Math.floor(s.snake.length / 2));
 			s.snake.length = keep;
 			s.grow = 0;
@@ -996,6 +1010,7 @@
 			var lost = s.snake.length - hit;
 			s.snake.length = Math.max(hit, 2);
 			s.grow = 0;
+			breakCombo();
 			floatText(hx, hy, 'Tail crushed! -' + lost, '#ff9f40', 18, 1100);
 			setTaunt(pick(TAUNTS.rollerHit));
 		} else if (hit === -1) {
