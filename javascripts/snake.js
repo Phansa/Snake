@@ -28,8 +28,8 @@
 	var DIO_WARN_MS = 900;
 	var STAR_INVULN_MS = 2000; // invincibility after grabbing the star
 	var TURN_EARLY = 0.35;   // fraction of a tick after which a turn steps immediately
-	var COMBO_MS = 4000;     // hit DIO again within this to build a combo
-	var COMBO_MAX_BONUS = 4;
+	var COMBO_MS = 3000;     // hit DIO again within this to build a combo
+	var COMBO_MAX_BONUS = 2;
 
 	var DIFFICULTIES = {
 		easy: {
@@ -53,7 +53,7 @@
 			desc: 'Fast and tough. DIO dodges more, and every crash costs 6 seconds.',
 			tick: 105, minTick: 70, hp: 40,
 			attackEvery: 4300, stopChance: 0.35, knives: 2, knifeSpeed: 10, knifeWarn: 750,
-			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 30,
+			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 40,
 			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, starEvery: 16000
 		}
 	};
