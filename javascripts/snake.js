@@ -120,7 +120,7 @@
 
 	function freshState() {
 		return {
-			mode: 'menu',          // menu | countdown | playing | paused | victory | defeat
+			mode: 'menu',          // menu | intro | countdown | playing | paused | victory | defeat
 			pausedFrom: null,
 			diff: selectedDiff,
 			cfg: DIFFICULTIES[selectedDiff],
@@ -552,6 +552,7 @@
 	// Space / Enter / tap: the "do the obvious thing" action.
 	function primaryAction() {
 		switch (s.mode) {
+			case 'intro': endIntro(); break;
 			case 'menu': newFight(selectedDiff); break;
 			case 'victory':
 			case 'defeat': newFight(s.diff); break;
@@ -563,6 +564,11 @@
 
 	function update(dt) {
 		updateEffects(dt);
+		if (s.mode === 'intro') {
+			s.introT += dt;
+			if (s.introT >= introLength()) endIntro();
+			return;
+		}
 
 		if (s.mode === 'countdown') {
 			var before = Math.ceil(s.countdown / 700);
@@ -1141,6 +1147,7 @@
 	}
 
 	function render(now) {
+		if (s.mode === 'intro') { drawIntro(now); return; }
 		ctx.save();
 		ctx.clearRect(0, 0, W, H);
 		if (s.shake > 0) ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
@@ -1813,7 +1820,10 @@
 
 	function updateBanner(inFight) {
 		var label, sub, cls = 'round-banner';
-		if (!inFight) {
+		if (s.mode === 'intro') {
+			label = 'STAND PROUD';
+			sub = 'Click, tap or press Space to skip';
+		} else if (!inFight) {
 			label = 'Choose a mode';
 			sub = '';
 		} else if (s.mode === 'victory') {
@@ -1883,7 +1893,7 @@
 	}
 
 	function updateHud() {
-		var inFight = s.mode !== 'menu';
+		var inFight = s.mode !== 'menu' && s.mode !== 'intro';
 		updateComboMeter(inFight);
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
 		var w = Math.round(pct * 100) + '%';
@@ -1932,6 +1942,510 @@
 		overlay.innerHTML = '';
 	}
 
+	// ---------------------------------------------------------------- intro
+	// An optional, rough stick-figure homage to the Stardust Crusaders opening,
+	// drawn on the board while STAND PROUD plays. Click, tap, Space or Esc skips.
+
+	var INTRO_SONG = 'Stardust Crusaders';
+	var INTRO_ROUTE = [ // Japan to Egypt, in board pixels
+		{ x: 342, y: 138, name: 'Tokyo' }, { x: 303, y: 176, name: 'Hong Kong' },
+		{ x: 290, y: 222, name: 'Singapore' }, { x: 252, y: 178, name: 'Calcutta' },
+		{ x: 228, y: 160, name: 'Pakistan' }, { x: 196, y: 186, name: 'Red Sea' },
+		{ x: 180, y: 162, name: 'Cairo' }
+	];
+	var INTRO_LAND = [ // very rough continents
+		[[40, 70], [120, 60], [150, 110], [110, 150], [95, 190], [70, 160], [40, 120]],
+		[[100, 205], [135, 210], [140, 260], [120, 330], [100, 300], [92, 240]],
+		[[160, 80], [250, 60], [350, 70], [370, 120], [335, 150], [310, 190], [290, 200], [260, 190], [240, 175], [215, 170], [195, 150], [165, 140], [158, 110]],
+		[[160, 150], [200, 150], [215, 185], [205, 240], [190, 290], [170, 300], [150, 250], [145, 190]],
+		[[300, 270], [350, 262], [370, 300], [330, 320], [300, 305]]
+	];
+
+	function startIntro() {
+		s = freshState();
+		s.mode = 'intro';
+		s.introT = 0;
+		hideOverlay();
+		hudCache = {};
+		setTaunt('Behold... the legend of the Joestar bloodline.');
+		playIntroSong();
+	}
+
+	function endIntro() {
+		if (s.mode !== 'intro') return;
+		if (!els.musicToggle.checked) { stopMusic(); setMusicStatus(''); }
+		showMenu();
+	}
+
+	// STAND PROUD from the top, even if music is switched off (off again after).
+	function playIntroSong() {
+		var widget = musicWidget();
+		if (widget && currentSong === INTRO_SONG) {
+			widget.seekTo(0);
+			widget.play();
+			return;
+		}
+		if (els.musicToggle.checked) els.musicStyle.value = INTRO_SONG;
+		failedSongs[INTRO_SONG] = false;
+		loadSong(INTRO_SONG, '');
+	}
+
+	function introText(text, x, y, size, color, opts) {
+		opts = opts || {};
+		ctx.save();
+		ctx.translate(x, y);
+		if (opts.rot) ctx.rotate(opts.rot);
+		if (opts.scale) ctx.scale(opts.scale, opts.scale);
+		ctx.globalAlpha = opts.alpha === undefined ? 1 : Math.max(0, Math.min(1, opts.alpha));
+		ctx.font = (opts.italic ? 'italic ' : '') + '900 ' + size + 'px "Trebuchet MS", Impact, sans-serif';
+		ctx.textAlign = opts.align || 'center';
+		ctx.textBaseline = 'middle';
+		ctx.lineJoin = 'round';
+		ctx.lineWidth = Math.max(3, size / 7);
+		ctx.strokeStyle = opts.stroke || '#000';
+		ctx.strokeText(text, 0, 0);
+		if (opts.shadow) { ctx.fillStyle = opts.shadow; ctx.fillText(text, 3, 3); }
+		ctx.fillStyle = color;
+		ctx.fillText(text, 0, 0);
+		ctx.restore();
+	}
+
+	function introFace(img, crop, x, y, r) {
+		ctx.save();
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, Math.PI * 2);
+		ctx.fillStyle = '#ddd';
+		ctx.fill();
+		ctx.clip();
+		if (img.complete && img.naturalWidth) {
+			if (crop) ctx.drawImage(img, crop.x, crop.y, crop.size, crop.size, x - r, y - r, r * 2, r * 2);
+			else ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+		}
+		ctx.restore();
+		ctx.beginPath();
+		ctx.arc(x, y, r, 0, Math.PI * 2);
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = '#111';
+		ctx.stroke();
+	}
+
+	// A stick figure standing on (x, y). who: 'jotaro' | 'dio' | 'star' | 'world'.
+	function stickFigure(x, y, k, who, walk, punch) {
+		var col = { jotaro: '#1d2b5c', dio: '#d4a017', star: '#9b5cff', world: '#f2c94c', kakyoin: '#1f6b45', avdol: '#8e2b20', polnareff: '#2c3e50', holhorse: '#7a5230', chariot: '#c9d1d9' }[who];
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.scale(k, k);
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+		ctx.strokeStyle = col;
+		ctx.lineWidth = 5;
+		var sw = Math.sin(walk || 0) * 0.6;
+		ctx.beginPath(); // legs
+		ctx.moveTo(0, -40); ctx.lineTo(Math.sin(sw) * 22, 0);
+		ctx.moveTo(0, -40); ctx.lineTo(-Math.sin(sw) * 22, 0);
+		ctx.moveTo(0, -40); ctx.lineTo(0, -82); // body
+		ctx.stroke();
+		if (who === 'jotaro') { // long coat tails
+			ctx.lineWidth = 4;
+			ctx.beginPath();
+			ctx.moveTo(0, -78); ctx.lineTo(-14, -18 + sw * 6);
+			ctx.moveTo(0, -78); ctx.lineTo(14, -18 - sw * 6);
+			ctx.stroke();
+		}
+		ctx.lineWidth = 5;
+		ctx.beginPath(); // arms
+		if (punch) {
+			ctx.moveTo(0, -72); ctx.lineTo(30, -74 + punch);
+			ctx.moveTo(0, -72); ctx.lineTo(28, -66 - punch);
+		} else if (who === 'dio') { // arms crossed / pose
+			ctx.moveTo(0, -72); ctx.lineTo(-18, -56); ctx.lineTo(10, -60);
+			ctx.moveTo(0, -72); ctx.lineTo(20, -86);
+		} else {
+			ctx.moveTo(0, -72); ctx.lineTo(-16, -50 - sw * 8);
+			ctx.moveTo(0, -72); ctx.lineTo(16, -50 + sw * 8);
+		}
+		ctx.stroke();
+		ctx.restore();
+		var hx = x, hy = y - 98 * k, hr = 17 * k;
+		if (who === 'jotaro') {
+			introFace(jotaroImg, JOTARO_FACE, hx, hy, hr);
+			ctx.fillStyle = '#16213f'; // cap
+			ctx.fillRect(hx - hr, hy - hr - 2 * k, hr * 2, 7 * k);
+			ctx.fillRect(hx, hy - hr + 3 * k, hr + 6 * k, 3 * k);
+		} else if (who === 'dio') {
+			introFace(dioImg, null, hx, hy, hr);
+		} else if (who === 'kakyoin' || who === 'avdol' || who === 'polnareff' || who === 'holhorse') {
+			crewHead(hx, hy, k * 0.85, who);
+		} else {
+			ctx.beginPath();
+			ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+			ctx.fillStyle = col;
+			ctx.fill();
+			ctx.fillStyle = '#fff'; // eyes
+			ctx.fillRect(hx - 7 * k, hy - 3 * k, 5 * k, 3 * k);
+			ctx.fillRect(hx + 2 * k, hy - 3 * k, 5 * k, 3 * k);
+		}
+	}
+
+	function introSpeedLines(t, color) {
+		ctx.strokeStyle = color;
+		ctx.lineWidth = 2;
+		for (var i = 0; i < 26; i++) {
+			var a = i * 0.7 + t / 400, len = 120 + ((i * 53 + Math.floor(t / 60) * 17) % 120);
+			ctx.beginPath();
+			ctx.moveTo(W / 2 + Math.cos(a) * 60, H / 2 + Math.sin(a) * 60);
+			ctx.lineTo(W / 2 + Math.cos(a) * (60 + len), H / 2 + Math.sin(a) * (60 + len));
+			ctx.stroke();
+		}
+	}
+
+	function introScene(t, a, b) { return t >= a && t < b ? (t - a) / (b - a) : -1; }
+	function ease(p) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3); }
+
+	function crewHead(x, y, k, who) { // simple profile heads for the line-up
+		var r = 20 * k;
+		if (who === 'jotaro') { introFace(jotaroImg, JOTARO_FACE, x, y, r); ctx.fillStyle = '#16213f'; ctx.fillRect(x - r, y - r - 3, r * 2, 8 * k); ctx.fillRect(x - r - 8 * k, y - r + 3, r + 8 * k, 4 * k); return; }
+		var skin = { polnareff: '#f0d2c0', avdol: '#8a5a3c', kakyoin: '#f0d2c0', joseph: '#f0d2c0', holhorse: '#e8c4a0' }[who];
+		ctx.fillStyle = skin;
+		ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+		ctx.lineWidth = 2.5; ctx.strokeStyle = '#111'; ctx.stroke();
+		ctx.fillStyle = '#111'; ctx.fillRect(x - 10 * k, y - 3 * k, 6 * k, 3 * k); // eye, looking left
+		if (who === 'polnareff') { ctx.fillStyle = '#d8dde6'; ctx.fillRect(x - 6 * k, y - r - 34 * k, 18 * k, 36 * k); }
+		else if (who === 'avdol') { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - r, y - r - 2, r * 2, 9 * k); ctx.fillStyle = '#ffd400'; ctx.fillRect(x - 4 * k, y - r, 8 * k, 6 * k); }
+		else if (who === 'kakyoin') { ctx.fillStyle = '#7b5ea7'; ctx.beginPath(); ctx.arc(x + 4 * k, y - 8 * k, r * 0.95, Math.PI, Math.PI * 2.1); ctx.fill(); ctx.fillRect(x - r - 4 * k, y - 10 * k, 6 * k, 24 * k); }
+		else if (who === 'holhorse') { ctx.fillStyle = '#6b4423'; ctx.fillRect(x - r - 12 * k, y - r + 2, r * 2 + 24 * k, 5 * k); ctx.fillRect(x - r + 3, y - r - 12 * k, r * 2 - 6, 15 * k); ctx.fillStyle = '#fff'; ctx.fillRect(x - r - 10 * k, y + 6 * k, 10 * k, 2 * k); }
+		else if (who === 'joseph') { ctx.fillStyle = '#8a7a52'; ctx.fillRect(x - r - 10 * k, y - r + 2, r * 2 + 20 * k, 6 * k); ctx.fillRect(x - r + 2, y - r - 14 * k, r * 2 - 4, 16 * k); ctx.fillStyle = '#ccc'; ctx.fillRect(x - r + 2, y + 6 * k, r * 1.3, 10 * k); }
+	}
+
+	function introSun(x, y, r, now) {
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.rotate(now / 4000);
+		ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 4;
+		for (var i = 0; i < 14; i++) {
+			ctx.rotate(Math.PI * 2 / 14);
+			ctx.beginPath(); ctx.moveTo(r + 4, 0); ctx.quadraticCurveTo(r + 18, 8, r + 30, 0); ctx.stroke();
+		}
+		ctx.restore();
+		ctx.fillStyle = '#e8622c';
+		ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+		ctx.fillStyle = 'rgba(160,40,10,0.6)';
+		[[-8, -6, 6], [10, 4, 5], [-2, 12, 4]].forEach(function (c) { ctx.beginPath(); ctx.arc(x + c[0], y + c[1], c[2], 0, Math.PI * 2); ctx.fill(); });
+	}
+
+	var INTRO_SCENES = [
+		{ ms: 3500, draw: function (lt, p, now) { // STAND PROUD slams in
+			ctx.fillStyle = '#050008';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var i = 0; i < 40; i++) {
+				ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + 0.6 * Math.abs(Math.sin(now / 300 + i))) + ')';
+				ctx.fillRect((i * 97) % W, (i * 61) % H, 2, 2);
+			}
+			var t1 = lt - 400, t2 = lt - 1100;
+			if (t1 > 0) introText('STAND', W / 2, 160, 64, '#ffd400', { scale: Math.max(1, 3 - t1 / 120), shadow: '#8a2be2', italic: true });
+			if (t2 > 0) introText('PROUD', W / 2, 232, 64, '#ff5050', { scale: Math.max(1, 3 - t2 / 120), shadow: '#8a2be2', italic: true });
+			if (t1 > 0 && t1 < 120 || t2 > 0 && t2 < 120) s.shake = 10;
+			if (lt > 2000) introText('the journey begins', W / 2, 300, 16, '#e0c8ff', { alpha: (lt - 2000) / 600 });
+		} },
+		{ ms: 4000, draw: function (lt, p, now) { // Jotaro's silhouette pose
+			var g = ctx.createLinearGradient(0, 0, 0, H);
+			g.addColorStop(0, '#120612'); g.addColorStop(0.5, '#3a0f22'); g.addColorStop(1, '#2a2440');
+			ctx.fillStyle = g;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.save();
+			ctx.globalAlpha = 0.85;
+			stickFigure(W / 2 + 10, 350, 2.2 - ease(p) * 0.2, 'jotaro', 0);
+			ctx.restore();
+			ctx.fillStyle = 'rgba(20,10,30,' + (0.55 - ease(p) * 0.35) + ')'; // silhouette fades up
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			if (lt > 1500) introText('JOTARO KUJO', W / 2, 52, 30, '#fff', { shadow: '#5a1030', italic: true, alpha: (lt - 1500) / 500 });
+		} },
+		{ ms: 5000, draw: function (lt, p) { // the map: Japan to Egypt in 50 days
+			ctx.fillStyle = '#0b1e3a';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.fillStyle = '#2f5d3a';
+			ctx.strokeStyle = '#183323';
+			ctx.lineWidth = 2;
+			INTRO_LAND.forEach(function (poly) {
+				ctx.beginPath();
+				poly.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); });
+				ctx.closePath(); ctx.fill(); ctx.stroke();
+			});
+			var prog = ease(p * 1.15) * (INTRO_ROUTE.length - 1);
+			ctx.setLineDash([6, 5]);
+			ctx.strokeStyle = '#ff5050';
+			ctx.lineWidth = 3;
+			ctx.beginPath();
+			var tip = INTRO_ROUTE[0], r;
+			for (r = 0; r <= Math.floor(prog) && r < INTRO_ROUTE.length; r++) {
+				if (r) ctx.lineTo(INTRO_ROUTE[r].x, INTRO_ROUTE[r].y); else ctx.moveTo(INTRO_ROUTE[r].x, INTRO_ROUTE[r].y);
+				tip = INTRO_ROUTE[r];
+			}
+			var seg = Math.floor(prog);
+			if (seg < INTRO_ROUTE.length - 1) {
+				var f = prog - seg, a0 = INTRO_ROUTE[seg], a1 = INTRO_ROUTE[seg + 1];
+				tip = { x: a0.x + (a1.x - a0.x) * f, y: a0.y + (a1.y - a0.y) * f };
+				ctx.lineTo(tip.x, tip.y);
+			}
+			ctx.stroke();
+			ctx.setLineDash([]);
+			for (r = 0; r <= seg && r < INTRO_ROUTE.length; r++) {
+				ctx.fillStyle = '#ffd400';
+				ctx.beginPath(); ctx.arc(INTRO_ROUTE[r].x, INTRO_ROUTE[r].y, 4, 0, Math.PI * 2); ctx.fill();
+				introText(INTRO_ROUTE[r].name, INTRO_ROUTE[r].x, INTRO_ROUTE[r].y - 13, 11, '#fff', { stroke: '#000' });
+			}
+			introFace(jotaroImg, JOTARO_FACE, tip.x, tip.y, 9);
+			introText('DAY ' + Math.min(50, Math.max(1, Math.round(ease(p * 1.15) * 50))) + ' / 50', W / 2, 44, 24, '#ffd400', { shadow: '#8a2be2' });
+			introText('Japan → Egypt', W / 2, 372, 18, '#e0c8ff');
+		} },
+		{ ms: 4500, draw: function (lt, p) { // the crusaders line up in profile
+			var g = ctx.createLinearGradient(0, 0, W, H);
+			g.addColorStop(0, '#d9f0d0'); g.addColorStop(1, '#5d9a64');
+			ctx.fillStyle = g;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			var crew = ['polnareff', 'avdol', 'kakyoin', 'jotaro', 'joseph'];
+			crew.forEach(function (who, i) {
+				var showAt = i * 350;
+				if (lt < showAt) return;
+				var slide = ease((lt - showAt) / 450);
+				var x = 50 + i * 75 + (1 - slide) * 200, y = 190 + i * 6;
+				ctx.fillStyle = ['#2c3e50', '#8e2b20', '#1f6b45', '#1d2b5c', '#8a6e4a'][i]; // shoulders
+				ctx.beginPath(); ctx.moveTo(x - 34, 420); ctx.lineTo(x - 26, y + 34); ctx.lineTo(x + 30, y + 34); ctx.lineTo(x + 38, 420); ctx.fill();
+				crewHead(x, y, 1.6, who);
+			});
+			if (lt > 2200) introText('STARDUST CRUSADERS', W / 2, 60, 28, '#fff', { shadow: '#1d4d2a', italic: true, alpha: (lt - 2200) / 500 });
+		} },
+		{ ms: 3400, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo at night
+			var g = ctx.createLinearGradient(0, 0, 0, H);
+			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
+			ctx.fillStyle = g;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var b = 0; b < 12; b++) { // city blocks with lit windows
+				var bx = b * 36 - 10, bh = 60 + ((b * 37) % 70);
+				ctx.fillStyle = '#3d2814';
+				ctx.fillRect(bx, H - bh - 40, 32, bh + 40);
+				ctx.fillStyle = 'rgba(255,200,110,0.55)';
+				for (var wy = 0; wy < bh; wy += 14) if ((b + wy) % 3) ctx.fillRect(bx + 6 + (wy % 2) * 12, H - bh - 30 + wy, 4, 5);
+			}
+			ctx.fillStyle = '#3a3a55'; // domed tower
+			ctx.fillRect(170, 200, 70, 200);
+			ctx.fillStyle = '#c9b07a';
+			ctx.fillRect(166, 200, 78, 30);
+			ctx.fillStyle = '#2a2140';
+			ctx.beginPath(); ctx.arc(205, 200, 38, Math.PI, 0); ctx.fill();
+			ctx.strokeStyle = '#2b2b38'; ctx.lineWidth = 2; // radio mast
+			ctx.beginPath();
+			ctx.moveTo(40, 400); ctx.lineTo(60, 250); ctx.lineTo(80, 400);
+			for (var m = 260; m < 400; m += 22) { ctx.moveTo(60 - (m - 250) / 7.5, m); ctx.lineTo(60 + (m - 250) / 7.5, m + 22); ctx.moveTo(60 + (m - 250) / 7.5, m); ctx.lineTo(60 - (m - 250) / 7.5, m + 22); }
+			ctx.stroke();
+			ctx.save(); // the emerald threads stretch out across the city
+			ctx.shadowColor = '#5dff8f'; ctx.shadowBlur = 8;
+			ctx.strokeStyle = 'rgba(110,255,150,0.85)'; ctx.lineWidth = 2;
+			var grow = ease(lt / 1600);
+			for (var i = 0; i < 18; i++) {
+				var y1 = 20 + ((i * 53) % 330), y2 = 30 + ((i * 97 + 40) % 340);
+				var x1 = -10, x2 = W + 10;
+				if (i % 2) { x1 = W + 10; x2 = -10; }
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * grow, y1 + (y2 - y1) * grow); ctx.stroke();
+			}
+			ctx.restore();
+			stickFigure(60, 250, 0.75, 'kakyoin', 0, 0); // Kakyoin on the mast, pointing
+			ctx.fillStyle = '#3a1030'; // DIO on the dome, cape flapping
+			ctx.beginPath(); ctx.moveTo(198, 162); ctx.lineTo(190 + Math.sin(now / 150) * 3, 128); ctx.lineTo(214, 128); ctx.fill();
+			stickFigure(205, 162, 0.42, 'dio', 0);
+			ctx.fillStyle = '#d8c9a0'; // Joseph watching in the foreground
+			ctx.beginPath(); ctx.moveTo(330, 420); ctx.lineTo(320, 300); ctx.lineTo(410, 290); ctx.lineTo(420, 420); ctx.fill();
+			crewHead(355, 270, 1.7, 'joseph');
+			introText('HIEROPHANT GREEN', W / 2, 36, 22, '#bfffd0', { shadow: '#0a3a1a', italic: true });
+			if (lt > 1400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
+		} },
+		{ ms: 2600, draw: function (lt, p, now) { // Avdol: Magician's Red and a pink splash
+			ctx.fillStyle = '#2a0a06';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var i = 0; i < 16; i++) { // fireballs
+				var fx = 40 + ((i * 71 + lt / 4) % 220), fy = 90 + ((i * 47) % 180);
+				var fg = ctx.createRadialGradient(fx, fy, 2, fx, fy, 22);
+				fg.addColorStop(0, '#fff3b0'); fg.addColorStop(0.5, '#ff9a1f'); fg.addColorStop(1, 'rgba(255,60,0,0)');
+				ctx.fillStyle = fg;
+				ctx.beginPath(); ctx.arc(fx, fy, 22, 0, Math.PI * 2); ctx.fill();
+			}
+			stickFigure(300, 330, 1.7, 'avdol', 0, Math.sin(lt / 80) * 6);
+			var wipe = ease(lt / 900); // hot pink splash sweeps up
+			ctx.fillStyle = '#ff3fa4';
+			ctx.beginPath();
+			ctx.moveTo(-20, H + 20);
+			for (var x = -20; x <= W + 20; x += 20) ctx.lineTo(x, H - wipe * 140 + Math.sin(x / 30 + lt / 150) * 14);
+			ctx.lineTo(W + 20, H + 20);
+			ctx.fill();
+			introText('MOHAMMED AVDOL', W / 2, 40, 22, '#fff', { shadow: '#8e2b20', italic: true });
+			if (lt > 700) introText('CROSSFIRE HURRICANE!', W / 2, 360, 22, '#fff', { shadow: '#8e2b20', italic: true });
+		} },
+		{ ms: 2800, draw: function (lt, p, now) { // Iggy and The Fool
+			ctx.fillStyle = '#e8c98a';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var d = 0; d < 6; d++) { // dunes
+				ctx.fillStyle = ['#d9b371', '#cfa45e', '#c4964f'][d % 3];
+				ctx.beginPath(); ctx.ellipse(d * 90 - 20, 330 + (d % 2) * 20, 120, 50, 0, Math.PI, 0); ctx.fill();
+			}
+			var rise = ease(lt / 900); // The Fool rises out of the sand
+			ctx.save();
+			ctx.globalAlpha = 0.9;
+			ctx.fillStyle = '#9a7a4a';
+			ctx.beginPath(); ctx.ellipse(250, 300 - rise * 110, 46, 70 * rise + 4, 0, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#7a5a30'; // mask face and feathers
+			ctx.fillRect(232, 250 - rise * 110, 36, 26);
+			for (var f = 0; f < 5; f++) { ctx.beginPath(); ctx.ellipse(220 + f * 15, 222 - rise * 110, 5, 18, (f - 2) * 0.3, 0, Math.PI * 2); ctx.fill(); }
+			ctx.fillStyle = '#fff'; ctx.fillRect(238, 258 - rise * 110, 8, 4); ctx.fillRect(254, 258 - rise * 110, 8, 4);
+			ctx.restore();
+			for (var sp = 0; sp < 30; sp++) { // flying sand
+				ctx.fillStyle = 'rgba(160,120,60,0.6)';
+				ctx.fillRect(220 + ((sp * 37 + lt / 3) % 120) - 60, 330 - ((sp * 53 + lt / 4) % 160), 3, 3);
+			}
+			// Iggy: a little Boston terrier
+			var ix = 110, iy = 320 + Math.abs(Math.sin(lt / 120)) * -4;
+			ctx.fillStyle = '#1b1b1b';
+			ctx.beginPath(); ctx.ellipse(ix, iy, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ix + 14, iy + 6, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
+			ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+			ctx.beginPath(); ctx.moveTo(ix - 22, iy + 12); ctx.lineTo(ix - 24, iy + 32); ctx.moveTo(ix - 8, iy + 14); ctx.lineTo(ix - 8, iy + 32);
+			ctx.moveTo(ix + 14, iy + 14); ctx.lineTo(ix + 16, iy + 32); ctx.moveTo(ix + 26, iy + 12); ctx.lineTo(ix + 28, iy + 32); ctx.stroke();
+			ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(ix + 40, iy - 14, 16, 0, Math.PI * 2); ctx.fill(); // head
+			ctx.beginPath(); ctx.moveTo(ix + 30, iy - 26); ctx.lineTo(ix + 26, iy - 46); ctx.lineTo(ix + 40, iy - 30); ctx.fill(); // ears
+			ctx.beginPath(); ctx.moveTo(ix + 46, iy - 28); ctx.lineTo(ix + 54, iy - 46); ctx.lineTo(ix + 56, iy - 24); ctx.fill();
+			ctx.fillStyle = '#fff'; ctx.fillRect(ix + 38, iy - 28, 4, 18); // white blaze
+			ctx.beginPath(); ctx.ellipse(ix + 48, iy - 6, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); // muzzle
+			ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(ix + 54, iy - 8, 2.5, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#ffeb3b'; ctx.fillRect(ix + 32, iy - 19, 4, 3); ctx.fillRect(ix + 44, iy - 19, 4, 3); // eyes
+			introText('IGGY', W / 2, 40, 30, '#fff', { shadow: '#5a3a1a', italic: true });
+			if (lt > 800) introText('THE FOOL!', W / 2, 370, 26, '#6b4a20', { stroke: '#fff3d0', italic: true });
+		} },
+		{ ms: 3200, draw: function (lt, p, now) { // Polnareff vs Hol Horse
+			ctx.fillStyle = '#f3e3c3';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.fillStyle = '#d9c39a'; // street and walls
+			ctx.fillRect(-20, 300, W + 40, 120);
+			ctx.fillStyle = '#e8d2a6';
+			ctx.fillRect(0, 120, 110, 180); ctx.fillRect(300, 100, 110, 200);
+			stickFigure(90, 330, 1.2, 'holhorse', 0, 0); // Hol Horse aims Emperor
+			ctx.fillStyle = '#555'; ctx.fillRect(124, 236, 22, 6); ctx.fillRect(124, 236, 6, 12);
+			stickFigure(300, 330, 1.2, 'polnareff', 0);
+			var stab = Math.sin(lt / 40) * 10; // Silver Chariot thrusts its rapier
+			ctx.save(); ctx.globalAlpha = 0.85;
+			stickFigure(250, 320, 1.1, 'chariot', 0, stab);
+			ctx.restore();
+			ctx.strokeStyle = '#e8eef5'; ctx.lineWidth = 3;
+			ctx.beginPath(); ctx.moveTo(282, 240 + stab); ctx.lineTo(210 - stab, 236 + stab); ctx.stroke();
+			for (var bl = 0; bl < 4; bl++) { // curving bullets, cut down mid-air
+				var k = ((lt / 700) + bl * 0.25) % 1;
+				var bx = 150 + k * 80, by = 238 - Math.sin(k * Math.PI) * (40 + bl * 12);
+				if (k < 0.85) { ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.ellipse(bx, by, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+				else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 10 * (1 - (k - 0.85) / 0.15) + 2, 0, Math.PI * 2); ctx.fill(); }
+			}
+			introText('HOL HORSE', 90, 360, 18, '#7a5230', { stroke: '#fff', italic: true });
+			introText('J.P. POLNAREFF', 300, 360, 18, '#2c3e50', { stroke: '#fff', italic: true });
+			if (lt > 500) introText('EMPEROR!', 100, 60, 24, '#c9a227', { shadow: '#5a3a00', italic: true });
+			if (lt > 1200) introText('SILVER CHARIOT!', 290, 96, 22, '#c9d1d9', { shadow: '#2c3e50', italic: true });
+		} },
+		{ ms: 4500, draw: function (lt, p, now) { // DIO waits in Egypt
+			var sky = ctx.createLinearGradient(0, 0, 0, H);
+			sky.addColorStop(0, '#ff7a3d'); sky.addColorStop(0.6, '#ffc46b'); sky.addColorStop(0.61, '#d9a55b'); sky.addColorStop(1, '#b07b3c');
+			ctx.fillStyle = sky;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.fillStyle = '#8a5a2b'; // pyramid
+			ctx.beginPath(); ctx.moveTo(220, 245); ctx.lineTo(300, 160); ctx.lineTo(380, 245); ctx.fill();
+			var jx = Math.min(110, -40 + lt / 10);
+			stickFigure(jx, 330, 1.2, 'jotaro', jx < 110 ? lt / 90 : 0);
+			if (lt > 1500) {
+				ctx.save();
+				ctx.globalAlpha = Math.min(1, (lt - 1500) / 500);
+				ctx.fillStyle = 'rgba(255,212,0,0.25)';
+				ctx.beginPath(); ctx.arc(290, 260, 70 + Math.sin(now / 120) * 6, 0, Math.PI * 2); ctx.fill();
+				stickFigure(290, 330, 1.2, 'dio', 0);
+				ctx.restore();
+				introText('DIO', 290, 362, 28, '#ffd400', { shadow: '#5a0000', italic: true, alpha: (lt - 1900) / 400 });
+			}
+			if (lt > 2600) introText('"You thought it was the end?"', W / 2, 40, 16, '#3a0a0a', { stroke: '#ffe9b0', alpha: (lt - 2600) / 500 });
+		} },
+		{ ms: 5500, draw: function (lt) { // ORA ORA vs MUDA MUDA
+			ctx.fillStyle = '#12051f';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			introSpeedLines(s.introT, 'rgba(255,255,255,0.12)');
+			stickFigure(80, 360, 1.5, 'star', lt / 50, Math.sin(lt / 25) * 14);
+			stickFigure(320, 360, 1.5, 'world', lt / 50, Math.sin(lt / 25 + 1.5) * 14);
+			for (var fi = 0; fi < 14; fi++) {
+				var ph = (lt / 90 + fi * 0.37) % 1, fy = 170 + ((fi * 37) % 110);
+				ctx.fillStyle = '#b07bff';
+				ctx.beginPath(); ctx.arc(110 + ph * 85, fy, 9, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#ffd94a';
+				ctx.beginPath(); ctx.arc(290 - ph * 85, fy + 8, 9, 0, Math.PI * 2); ctx.fill();
+			}
+			if (Math.floor(lt / 80) % 2) {
+				ctx.fillStyle = 'rgba(255,255,255,0.85)';
+				ctx.beginPath(); ctx.arc(W / 2, 225, 18 + Math.random() * 10, 0, Math.PI * 2); ctx.fill();
+			}
+			var jig = function () { return (Math.random() - 0.5) * 4; };
+			introText('ORA ORA ORA!', 118 + jig(), 70 + jig(), 24, '#c77dff', { shadow: '#2a0050', italic: true, rot: -0.12 });
+			introText('MUDA MUDA MUDA!', 282 + jig(), 120 + jig(), 22, '#ffd400', { shadow: '#5a3a00', italic: true, rot: 0.12 });
+			s.shake = 3;
+		} },
+		{ ms: 3500, draw: function (lt) { // ZA WARUDO, then the Road Roller
+			ctx.fillStyle = lt < 1500 ? '#d8d0b8' : '#20102e';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			if (lt < 1500) {
+				ctx.fillStyle = 'rgba(80,0,140,0.35)';
+				ctx.beginPath(); ctx.arc(W / 2, H / 2, ease(lt / 700) * 330, 0, Math.PI * 2); ctx.fill();
+				introText('ZA WARUDO!', W / 2, H / 2, 46, '#111', { stroke: '#fff', italic: true });
+				introText('TOKI WO TOMARE', W / 2, H / 2 + 44, 16, '#333', { stroke: '#fff', alpha: lt / 600 });
+			} else {
+				var d = lt - 1500;
+				ctx.save();
+				ctx.translate(W / 2 + 10, -60 + ease(d / 700) * 290);
+				ctx.scale(1.3, 1.3);
+				drawRoadRollerShape();
+				ctx.restore();
+				if (d > 700 && d < 820) s.shake = 16;
+				introText('ROAD ROLLER DA!', W / 2, 60, 34, '#ffd400', { shadow: '#8a0000', italic: true, scale: 1 + Math.max(0, 0.6 - d / 500) });
+			}
+		} },
+		{ ms: 5000, draw: function (lt, p, now) { // title card
+			var bg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 300);
+			bg.addColorStop(0, '#3a1466'); bg.addColorStop(1, '#07020f');
+			ctx.fillStyle = bg;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			introSpeedLines(s.introT, 'rgba(255,212,0,0.08)');
+			introText("SNAKE'S", W / 2, 120, 26, '#fff', { alpha: lt / 400, italic: true });
+			introText('BIZARRE', W / 2, 170, 52, '#ffd400', { scale: Math.max(1, 2.4 - lt / 200), shadow: '#8a2be2', italic: true });
+			introText('ADVENTURE', W / 2, 225, 46, '#ffd400', { scale: Math.max(1, 2.4 - (lt - 300) / 200), alpha: (lt - 300) / 200, shadow: '#8a2be2', italic: true });
+			introText('a snake fight against DIO', W / 2, 270, 16, '#e0c8ff', { alpha: (lt - 1200) / 500 });
+			var sx = -40 + (lt / 8) % (W + 120);
+			for (var si = 5; si >= 1; si--) {
+				ctx.fillStyle = 'hsl(205,50%,' + (40 - si * 3) + '%)';
+				roundRect(sx - si * 20, 330 + Math.sin((sx - si * 20) / 30) * 6, 18, 18, 5);
+				ctx.fill();
+			}
+			introFace(jotaroImg, JOTARO_FACE, sx + 10, 339 + Math.sin(sx / 30) * 6, 13);
+			if (lt > 2500 && Math.floor(now / 400) % 2) introText('Press Space to fight', W / 2, 385, 15, '#fff');
+		} }
+	];
+
+	function introLength() { return INTRO_SCENES.reduce(function (sum, sc) { return sum + sc.ms; }, 0); }
+
+	function drawIntro(now) {
+		var t = s.introT, start = 0, i;
+		ctx.save();
+		ctx.clearRect(0, 0, W, H);
+		if (s.shake > 0) ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+		for (i = 0; i < INTRO_SCENES.length - 1 && t >= start + INTRO_SCENES[i].ms; i++) start += INTRO_SCENES[i].ms;
+		var lt = t - start;
+		INTRO_SCENES[i].draw(lt, Math.min(1, lt / INTRO_SCENES[i].ms), now);
+		if (i > 0 && lt < 160) { // a white flash on each cut
+			ctx.fillStyle = 'rgba(255,255,255,' + (1 - lt / 160) + ')';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+		}
+		introText('click / Space / Esc to skip', W - 8, 12, 10, 'rgba(255,255,255,0.6)', { align: 'right', stroke: 'rgba(0,0,0,0.6)' });
+		ctx.restore();
+	}
+
 	function showMenu() {
 		s = freshState();
 		hudCache = {};
@@ -1946,7 +2460,8 @@
 			'<div class="btn-row">' + buttons + '</div>' +
 			'<p class="diff-desc">' + DIFFICULTIES[selectedDiff].desc + '</p>' +
 			'<p class="small">Hi-score: ' + hiscores[selectedDiff] + '</p>' +
-			'<div class="btn-row"><button class="btn primary" data-action="start">Start!</button></div>' +
+			'<div class="btn-row"><button class="btn primary" data-action="start">Start!</button>' +
+			'<button class="btn" data-action="intro">&#9654; Play intro</button></div>' +
 			'<p class="small">Space to start &middot; 1 2 3 to pick a mode</p>'
 		);
 	}
@@ -1979,6 +2494,7 @@
 		switch (btn.getAttribute('data-action')) {
 			case 'diff': selectDifficulty(btn.getAttribute('data-diff')); break;
 			case 'start': newFight(selectedDiff); break;
+			case 'intro': startIntro(); break;
 			case 'retry': newFight(s.diff); break;
 			case 'nextdiff': newFight(nextDifficulty(s.diff)); break;
 			case 'menu': selectedDiff = s.diff; showMenu(); break;
@@ -2040,6 +2556,7 @@
 			case 'KeyP':
 			case 'Escape':
 				e.preventDefault();
+				if (s.mode === 'intro') { endIntro(); break; }
 				togglePause();
 				break;
 			case 'Digit1': selectDifficulty('easy'); break;
@@ -2050,6 +2567,7 @@
 
 	function bindTouch() {
 		var start = null;
+		canvas.addEventListener('pointerdown', function () { if (s.mode === 'intro') endIntro(); });
 		canvas.addEventListener('touchstart', function (e) {
 			audioCtx();
 			var t = e.changedTouches[0];

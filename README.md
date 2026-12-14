@@ -5,6 +5,7 @@ A snake fight against DIO. Website can be found at https://phansa.github.io/Snak
 ## How to play
 
 - Pick **Easy**, **Medium** or **Hard**, then press Space (or tap Start).
+- Press **Play intro** on the menu for a rough stick-figure opening with STAND PROUD (click, tap, Space or Esc skips it).
 - Steer with the arrow keys or W A S D. On phones, swipe the board or use the on-screen pad.
 - Ram DIO (the blue square) to damage him. Every hit grows your tail, and a longer tail hits harder.
 - Hit DIO again within 3 seconds to build a combo: each chained hit does +1 extra damage (up to +2). Getting hit, cut or crashing breaks the combo.
