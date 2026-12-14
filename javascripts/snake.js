@@ -848,7 +848,7 @@
 				s.score += 5;
 				sfx('deflect');
 				burst(cx, cy, '#ddd', 8);
-				floatText(cx * CELL + CELL / 2, cy * CELL, '+5', '#c77dff', 16, 600);
+				floatText(cx * CELL + CELL / 2, cy * CELL, 'Smashed!', '#c77dff', 14, 600);
 				continue;
 			}
 			if (s.grace > 0) continue;
@@ -952,7 +952,7 @@
 
 	// ---------------------------------------------------------- Road Roller
 	// Three times a fight, at random moments, DIO drops a Road Roller. Most of the board is marked red for
-	// three seconds; only a two-column lane is safe. Your time stop can't block it.
+	// three seconds; only a two-column lane is safe. Only your time stop or star power protects you.
 
 	function startRoller() {
 		s.rollerCool = ROLLER_MIN_GAP_MS;
@@ -1009,13 +1009,12 @@
 			burst(h.x, h.y, '#ffe14d', 24);
 			floatText(hx, hy, 'INVINCIBLE!', '#ffe14d', 20, 1100);
 			hit = -2; // shrugged off
+		} else if (hit >= 0 && s.playerStop > 0) {
+			burst(h.x, h.y, '#c77dff', 24);
+			floatText(hx, hy, 'Time is stopped. It can\'t touch you!', '#e0c8ff', 16, 1300);
+			hit = -2; // your own stopped time: completely immune
 		}
 		if (hit === 0) {
-			// Unblockable: it even ends your time stop.
-			if (s.playerStop > 0) {
-				s.playerStop = 0;
-				floatText(W / 2, H / 2 + 34, 'Your time stop can\'t block it!', '#e0c8ff', 15, 1300);
-			}
 			s.timeLeft -= s.cfg.rollerPenalty * 1000;
 			breakCombo();
 			var keep = Math.max(2, Math.floor(s.snake.length / 2));
@@ -1035,7 +1034,7 @@
 		} else if (hit === -1) {
 			s.score += 50;
 			sfx('dodged');
-			floatText(hx, hy, 'DODGED! +50', '#4dff88', 20, 1200);
+			floatText(hx, hy, 'DODGED!', '#4dff88', 20, 1200);
 			if (s.timeLeft <= 60000) { // clutch dodge in the final minute
 				s.timeLeft += ROLLER_LATE_DODGE_BONUS;
 				floatText(W / 2, H / 2, '+20 SECONDS!', '#4dff88', 30, 1600);
