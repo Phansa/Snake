@@ -318,7 +318,13 @@ body::before {
 .combo-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
 .combo-fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff8c1a, #ffd400); }
 .combo-meter.hot .combo-label b { color: #ffb347; text-shadow: 0 0 8px #ff8c1a; }
-.site-footer { text-align: center; font-size: 0.8rem; color: rgba(255,255,255,0.45); padding: 14px 0 18px; }
+.version-badge {
+	position: fixed; top: 8px; right: 10px; z-index: 50;
+	padding: 3px 9px; border-radius: 999px;
+	font: bold 0.8rem/1.4 sans-serif; letter-spacing: 0.5px;
+	color: #ffd400; background: rgba(20,10,40,0.85); border: 1px solid #8a2be2;
+	pointer-events: none;
+}
 @media (hover: none) and (pointer: coarse) {
 	.dpad { display: grid; }
 }
@@ -371,3 +377,9 @@ body::before {
 #music { position: fixed; left: -10px; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
 
 .music-status { width: 100%; margin: 0; font-size: 0.8rem; color: #c9b6ff; min-height: 1em; }
+
+/* Keep the title clear of the version badge on narrow screens */
+@media (max-width: 700px) {
+	header.title { padding-top: 26px; }
+	.version-badge { top: 6px; right: 8px; }
+}

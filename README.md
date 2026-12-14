@@ -14,7 +14,7 @@ A snake fight against DIO. Website can be found at https://phansa.github.io/Snak
 - Grab the gold clock to stop time yourself. DIO, his knives and the clock freeze, your hits deal +1 damage, and you can smash knives.
 - When DIO stops time, about 1 in 5 times Jotaro has a book under his coat (as in the show): a glowing book appears and the knives stick in it instead of you.
 - Grab the yellow star power-up: it hits DIO, adds 1 second, and makes you invincible for 2 seconds.
-- Once per fight DIO drops a Road Roller: most of the board turns red for 3 seconds and only a two-column green lane is safe. If your head is caught you lose time (20s Easy, 30s Medium, 40s Hard) and half your snake; if only your tail is caught it's cut off with no time lost; your time stop can't block it, only star invincibility can.
+- Every 45 seconds DIO drops a Road Roller: most of the board turns red for 3 seconds and only a two-column green lane is safe. If your head is caught you lose time (20s Easy, 30s Medium, 40s Hard) and half your snake; if only your tail is caught it's cut off with no time lost; your time stop can't block it, only star invincibility can.
 - Drain DIO's health before the 3-minute clock runs out. He gets faster and more aggressive every minute.
 - P or Esc pauses. Hi-scores are saved per difficulty in your browser.
 
