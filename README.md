@@ -1,4 +1,4 @@
-# Phansa's Bizarre Adventure
+# Snake's Bizarre Adventure
 
 A snake fight against DIO. Website can be found at https://phansa.github.io/Snake/
 

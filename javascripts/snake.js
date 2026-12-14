@@ -1,4 +1,4 @@
-// Phansa's Bizarre Adventure: a snake fight against DIO.
+// Snake's Bizarre Adventure: a snake fight against DIO.
 (function () {
 	'use strict';
 
