@@ -21,9 +21,13 @@
 	var ROLLER_DROP_MS = 300;
 	var ROLLER_CRASH_MS = 1100;
 	var ROLLER_SAFE_LANES = 2;
+	var BOOK_BLOCK_CHANCE = 0.2;   // Jotaro's book stops a whole ZA WARUDO knife volley
+	var FINGER_TIME_BONUS = 1000;
 	var START_LENGTH = 3;
 	var COUNTDOWN_MS = 2100;
 	var DIO_WARN_MS = 900;
+	var COMBO_MS = 4000;     // hit DIO again within this to build a combo
+	var COMBO_MAX_BONUS = 4;
 
 	var DIFFICULTIES = {
 		easy: {
@@ -32,7 +36,7 @@
 			tick: 150, minTick: 100, hp: 25,
 			attackEvery: 7000, stopChance: 0.2, knives: 1, knifeSpeed: 7, knifeWarn: 1000,
 			dioStopMs: 1200, dodge: 0, crashPenalty: 3, rollerPenalty: 4,
-			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000
+			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000, fingerCd: 12000
 		},
 		medium: {
 			label: 'Medium',
@@ -40,15 +44,15 @@
 			tick: 120, minTick: 75, hp: 35,
 			attackEvery: 5000, stopChance: 0.3, knives: 2, knifeSpeed: 9, knifeWarn: 800,
 			dioStopMs: 1600, dodge: 0.2, crashPenalty: 5, rollerPenalty: 6,
-			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000
+			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000, fingerCd: 15000
 		},
 		hard: {
 			label: 'Hard',
-			desc: 'Fast and brutal. DIO dodges often, and every crash costs 8 seconds.',
-			tick: 95, minTick: 60, hp: 45,
-			attackEvery: 3600, stopChance: 0.4, knives: 3, knifeSpeed: 11, knifeWarn: 650,
-			dioStopMs: 2000, dodge: 0.35, crashPenalty: 8, rollerPenalty: 8,
-			knifePenalty: 4, powerEvery: 15000, playerStopMs: 3500
+			desc: 'Fast and tough. DIO dodges more, and every crash costs 6 seconds.',
+			tick: 105, minTick: 70, hp: 40,
+			attackEvery: 4300, stopChance: 0.35, knives: 2, knifeSpeed: 10, knifeWarn: 750,
+			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 7,
+			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, fingerCd: 17000
 		}
 	};
 
@@ -63,11 +67,21 @@
 		roller: ['ROAD ROLLER DA!'],
 		rollerHit: ['WRYYYYY!', 'Crushed like an insect!'],
 		rollerMiss: ['WHAT?! You dodged the Road Roller?!'],
+		book: ['A BOOK?! You blocked my knives with a BOOK?!', 'Curse you and your reading habits, JoJo!'],
+		finger: ['GAH! That finger!', 'Star Platinum... you insolent Stand!'],
 		crash: ['Crashed into yourself? How amusing.', 'The wall wins. Not you.'],
 		playerStop: ['What?! You can move in stopped time?!', 'This power... it\'s the same as mine!'],
 		win: ['NOOOOO! How could I, DIO, lose?!'],
-		lose: ['Maybe next time you\'ll actually damage me.', 'You were never a match for DIO.']
+		lose: ['Maybe next time you\'ll actually damage me.', 'You were never a match for DIO.',
+			'WRYYYYY! Time is on MY side, JoJo!', 'Useless, useless, USELESS!',
+			'Three minutes was never enough to defeat DIO!', 'Kneel before DIO, JoJo.']
 	};
+
+	var BOOK_LINES = [
+		'Yare yare daze. I always keep a book on hand.',
+		'Should\'ve read more, DIO. Books stop knives.',
+		'A good book under the coat. Never leave home without it.'
+	];
 
 	// ----------------------------------------------------------------- state
 
@@ -126,6 +140,12 @@
 			afterimages: [],
 			impacts: [],
 			hits: 0,
+			combo: 0,
+			comboT: 0,
+			fingerCd: 0,       // Star Finger cooldown left (ms)
+			finger: null,      // the Star Finger animation
+			bookShield: false, // this ZA WARUDO volley will be blocked by Jotaro's book
+			speech: null,      // Jotaro's speech bubble
 			stage: 0,
 			roller: null,      // the Road Roller attack while it is happening
 			rollerAt: 0,       // fight time (ms) at which this fight's Road Roller comes
@@ -243,19 +263,11 @@
 			case 'rumble': tone(55, 1.2, 'sawtooth', 0.09, 70); tone(82, 1.2, 'square', 0.04, 60, 0.1); break;
 			case 'crush': tone(120, 0.6, 'sawtooth', 0.14, 30); tone(60, 0.8, 'square', 0.1, 25, 0.05); break;
 			case 'dodged': tone(660, 0.1, 'square', 0.06, 990); tone(990, 0.15, 'square', 0.06, 1320, 0.1); break;
+			case 'finger': tone(500, 0.18, 'sawtooth', 0.07, 2400); tone(1200, 0.12, 'square', 0.05, 3000, 0.05); break;
+			case 'defeat': tone(392, 0.25, 'sawtooth', 0.07, 330); tone(311, 0.3, 'sawtooth', 0.07, 262, 0.25); tone(196, 0.9, 'sawtooth', 0.08, 98, 0.55); break;
 			case 'tick': tone(1800, 0.03, 'square', 0.03); break;
 			case 'tock': tone(1300, 0.03, 'square', 0.03); break;
 		}
-	}
-
-	function playClip(src) {
-		if (!sfxOn) return;
-		var clip = new Audio(src);
-		var widget = musicWidget();
-		if (widget) widget.pause();
-		var p = clip.play();
-		if (p && p.catch) p.catch(function () { /* autoplay blocked */ });
-		if (widget) setTimeout(function () { widget.play(); }, 2000);
 	}
 
 	// ---------------------------------------------------------------- music
@@ -391,6 +403,7 @@
 		s.dioMaxHp = s.cfg.hp;
 		s.dioHp = s.cfg.hp;
 		s.dioHpGhost = s.cfg.hp;
+		s.fingerCd = s.cfg.fingerCd / 2;
 		s.timeLeft = FIGHT_MS;
 		// One Road Roller per fight, at a random moment between 0:30 and 2:30 in.
 		s.rollerAt = 30000 + Math.random() * 120000;
@@ -452,10 +465,12 @@
 	function defeat() {
 		s.mode = 'defeat';
 		var isNew = saveHiscore();
-		setTaunt(pick(TAUNTS.lose));
-		playClip('sounds/GenjiMadaMada.ogg');
+		var line = pick(TAUNTS.lose);
+		setTaunt(line);
+		sfx('defeat');
 		showOverlay(
 			'<h2>Time\'s up! DIO wins</h2>' +
+			'<p class="dio-quote">&ldquo;' + line + '&rdquo; &mdash; DIO</p>' +
 			'<p class="big">DIO survived with <b>' + s.dioHp + '</b> / ' + s.dioMaxHp + ' HP.</p>' +
 			'<p>Score: <b>' + s.score + '</b>' + (isNew ? ' &mdash; new ' + s.cfg.label + ' hi-score!' : '') + '</p>' +
 			'<div class="btn-row">' +
@@ -597,6 +612,9 @@
 		}
 		if (s.mode !== 'playing') return;
 
+		if (s.fingerCd > 0) s.fingerCd -= dt;
+		if (s.comboT > 0 && (s.comboT -= dt) <= 0) s.combo = 0;
+
 		if (!worldFrozen) {
 			updateWarnings(dt);
 			moveKnives(dt);
@@ -653,7 +671,10 @@
 	}
 
 	function hitDio() {
-		var dmg = hitPower();
+		s.combo = s.comboT > 0 ? s.combo + 1 : 1;
+		s.comboT = COMBO_MS;
+		var bonus = Math.min(COMBO_MAX_BONUS, s.combo - 1);
+		var dmg = hitPower() + bonus;
 		s.dioHp = Math.max(0, s.dioHp - dmg);
 		s.score += dmg * 10;
 		s.hits += 1;
@@ -661,6 +682,7 @@
 		var px = s.dio.x * CELL + CELL / 2, py = s.dio.y * CELL;
 		burst(s.dio.x, s.dio.y, s.playerStop > 0 ? '#c77dff' : '#ffd400', 14 + dmg * 4);
 		s.impacts.push({ x: px, y: py + CELL / 2, dmg: dmg, stop: s.playerStop > 0, life: 750, max: 750 });
+		if (s.combo > 1) floatText(px, py - 26, 'COMBO x' + s.combo + '  +' + bonus, '#ff8c1a', 15 + Math.min(6, s.combo), 1000);
 		s.afterimages.push({ x: s.dio.x, y: s.dio.y, life: 400, max: 400, hit: true });
 		s.ghostDelay = 450;
 		s.flash = { color: 'rgba(255,255,255,0.18)', life: 90, max: 90 };
@@ -765,6 +787,10 @@
 			if (seg < 0) continue;
 			s.knives.splice(i, 1);
 
+			if (k.zaWarudo && s.bookShield) { // Jotaro's book takes the hit
+				bookBlock(cx, cy);
+				continue;
+			}
 			if (s.playerStop > 0) { // in your own stopped time, you smash knives
 				s.score += 5;
 				sfx('deflect');
@@ -795,6 +821,17 @@
 		}
 	}
 
+	function bookBlock(cx, cy) {
+		sfx('deflect');
+		s.score += 10;
+		burst(cx, cy, '#f5e6c8', 10);
+		floatText(cx * CELL + CELL / 2, cy * CELL, 'BLOCKED!', '#f5e6c8', 16, 800);
+		if (s.bookSaid) return;
+		s.bookSaid = true;
+		s.speech = { text: pick(BOOK_LINES), life: 2600, max: 2600 };
+		setTaunt(pick(TAUNTS.book));
+	}
+
 	function startDioStop() {
 		s.dioStop = { phase: 'warn', t: DIO_WARN_MS, max: DIO_WARN_MS };
 		setTaunt(pick(TAUNTS.stop));
@@ -805,6 +842,8 @@
 		var ms = s.cfg.dioStopMs * (1 + 0.15 * (s.stage - 1));
 		s.dioStop = { phase: 'freeze', t: ms, max: ms };
 		teleportDio(6);
+		s.bookShield = Math.random() < BOOK_BLOCK_CHANCE;
+		s.bookSaid = false;
 		// DIO surrounds you with knives that fly once time moves again.
 		var h = head();
 		var options = ['left', 'right', 'top', 'bottom'].sort(function () { return Math.random() - 0.5; });
@@ -818,10 +857,35 @@
 			else if (o === 'top') k = { x: h.x, y: Math.max(-1, h.y - dist), dx: 0, dy: sp };
 			else k = { x: h.x, y: Math.min(ROWS, h.y + dist), dx: 0, dy: -sp };
 			if (inBoard(k.x, k.y) && onSnake(k.x, k.y) >= 0) continue;
+			k.zaWarudo = true;
 			s.knives.push(k);
 			count -= 1;
 		}
 		s.shake = 6;
+	}
+
+	// ---------------------------------------------------------- Star Finger
+	// Star Platinum's finger shoots across the board and strikes DIO wherever he
+	// is: a normal hit plus a bonus second. Then it needs to cool down.
+
+	function fingerReady() { return s.mode === 'playing' && s.fingerCd <= 0; }
+
+	function starFinger() {
+		if (!fingerReady()) return;
+		if (s.dioStop && s.dioStop.phase === 'freeze') return; // can't move in DIO's stopped time
+		var h = head();
+		s.finger = {
+			x1: h.x * CELL + CELL / 2, y1: h.y * CELL + CELL / 2,
+			x2: s.dio.x * CELL + CELL / 2, y2: s.dio.y * CELL + CELL / 2,
+			life: 500, max: 500
+		};
+		s.fingerCd = s.cfg.fingerCd;
+		sfx('finger');
+		floatText(s.finger.x1, s.finger.y1 - 18, 'STAR FINGER!', '#c77dff', 18, 900);
+		s.timeLeft += FINGER_TIME_BONUS;
+		floatText(s.finger.x2, s.finger.y2 - 30, '+1s', '#4dff88', 18, 900);
+		hitDio();
+		if (s.mode === 'playing' && Math.random() < 0.6) setTaunt(pick(TAUNTS.finger));
 	}
 
 	// ---------------------------------------------------------- Road Roller
@@ -977,6 +1041,8 @@
 			s.impacts[i].life -= dt;
 			if (s.impacts[i].life <= 0) s.impacts.splice(i, 1);
 		}
+		if (s.finger) { s.finger.life -= dt; if (s.finger.life <= 0) s.finger = null; }
+		if (s.speech) { s.speech.life -= dt; if (s.speech.life <= 0) s.speech = null; }
 		if (s.ghostDelay > 0) s.ghostDelay -= dt;
 		else if (s.dioHpGhost > s.dioHp) s.dioHpGhost = Math.max(s.dioHp, s.dioHpGhost - dt * s.dioMaxHp * 0.0008);
 		s.shake = Math.max(0, s.shake - dt * 0.03);
@@ -1021,11 +1087,13 @@
 			drawKnives();
 		}
 		drawParticles();
+		drawFinger();
 		drawImpacts();
 		ctx.restore();
 
 		drawTimeStopOverlays(now);
 		drawRollerText(now);
+		drawSpeech();
 		drawFloaters();
 		if (s.flash) {
 			ctx.globalAlpha = s.flash.life / s.flash.max;
@@ -1385,6 +1453,60 @@
 		ctx.fillText(n, W / 2, 122);
 	}
 
+	function drawFinger() {
+		var f = s.finger;
+		if (!f) return;
+		var prog = 1 - f.life / f.max;
+		var reach = Math.min(1, prog / 0.25);           // shoots out fast
+		var alpha = prog < 0.5 ? 1 : 1 - (prog - 0.5) / 0.5;
+		var x = f.x1 + (f.x2 - f.x1) * reach, y = f.y1 + (f.y2 - f.y1) * reach;
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.lineCap = 'round';
+		ctx.shadowColor = '#c77dff';
+		ctx.shadowBlur = 14;
+		ctx.strokeStyle = '#6a1fd1';
+		ctx.lineWidth = 9;
+		ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(x, y); ctx.stroke();
+		ctx.strokeStyle = '#c77dff';
+		ctx.lineWidth = 5;
+		ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(x, y); ctx.stroke();
+		ctx.shadowBlur = 0;
+		ctx.fillStyle = '#e9d5ff'; // fingertip
+		ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+		ctx.restore();
+	}
+
+	// Jotaro's speech bubble over his head.
+	function drawSpeech() {
+		var sp = s.speech;
+		if (!sp || !s.snake.length) return;
+		var h = s.snake[0];
+		var alpha = Math.min(1, sp.life / 400);
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+		var w = Math.min(W - 16, ctx.measureText(sp.text).width + 20), hgt = 28;
+		var cx = clamp(h.x * CELL + CELL / 2, w / 2 + 8, W - w / 2 - 8);
+		var above = h.y > 3;
+		var by = above ? h.y * CELL - hgt - 16 : h.y * CELL + CELL + 16;
+		ctx.fillStyle = '#fffbea';
+		ctx.strokeStyle = '#1b2f3d';
+		ctx.lineWidth = 2;
+		roundRect(cx - w / 2, by, w, hgt, 8);
+		ctx.fill(); ctx.stroke();
+		ctx.beginPath(); // tail pointing at Jotaro
+		var tx = clamp(h.x * CELL + CELL / 2, cx - w / 2 + 10, cx + w / 2 - 10);
+		if (above) { ctx.moveTo(tx - 6, by + hgt); ctx.lineTo(tx, by + hgt + 10); ctx.lineTo(tx + 6, by + hgt); }
+		else { ctx.moveTo(tx - 6, by); ctx.lineTo(tx, by - 10); ctx.lineTo(tx + 6, by); }
+		ctx.fill(); ctx.stroke();
+		ctx.fillStyle = '#1b2f3d';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.fillText(sp.text, cx, by + hgt / 2 + 1, w - 12);
+		ctx.restore();
+	}
+
 	function drawKnives() {
 		for (var i = 0; i < s.knives.length; i++) {
 			var k = s.knives[i];
@@ -1576,6 +1698,18 @@
 		}
 	}
 
+	function updateFingerMeter(inFight) {
+		var ready = inFight && s.fingerCd <= 0;
+		var text = !inFight ? '' : ready ? 'READY \u2014 press F' : Math.ceil(s.fingerCd / 1000) + 's';
+		var key = inFight + '|' + text;
+		if (hudCache.finger === key) return;
+		hudCache.finger = key;
+		els.fingerMeter.hidden = !inFight;
+		els.fingerState.textContent = text;
+		els.fingerMeter.classList.toggle('ready', ready);
+		els.fingerBtn.classList.toggle('ready', ready);
+	}
+
 	function updateHud() {
 		var inFight = s.mode !== 'menu';
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
@@ -1590,6 +1724,7 @@
 		setText(els.round, 'round', inFight ? String(s.hits) : '–');
 		updateBanner(inFight);
 		updateClock(inFight);
+		updateFingerMeter(inFight);
 		var secs = inFight ? Math.ceil(Math.max(0, s.timeLeft) / 1000) : 0;
 		setText(els.timer, 'timer', inFight ? formatTime(s.timeLeft) : '–');
 		els.timer.classList.toggle('urgent', inFight && secs <= 10);
@@ -1717,6 +1852,10 @@
 				e.preventDefault();
 				primaryAction();
 				break;
+			case 'KeyF':
+				e.preventDefault();
+				starFinger();
+				break;
 			case 'KeyP':
 			case 'Escape':
 				e.preventDefault();
@@ -1757,6 +1896,8 @@
 			if (d === 'action') {
 				if (s.mode === 'playing' || s.mode === 'countdown' || s.mode === 'paused') togglePause();
 				else primaryAction();
+			} else if (d === 'finger') {
+				starFinger();
 			} else {
 				queueDir(d);
 			}
@@ -1787,7 +1928,7 @@
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
 			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText', 'videoModal', 'videoSlot',
-			'miniHpFill', 'miniTimer', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
+			'miniHpFill', 'miniTimer', 'fingerMeter', 'fingerState', 'fingerBtn', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
 		els.portrait = document.getElementById('dioPortrait');

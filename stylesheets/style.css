@@ -74,6 +74,7 @@ body::before {
 .overlay h2 { margin: 0; font-size: 1.7rem; color: #ffd400; text-shadow: 2px 2px 0 #8a2be2; }
 .overlay p { margin: 0; color: #ddd; }
 .overlay .big { font-size: 1.2rem; }
+.overlay .dio-quote { color: #ffd400; font-style: italic; font-size: 1.05rem; margin: 4px 0 10px; }
 .overlay .small { font-size: 0.85rem; color: #aaa; }
 
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -286,7 +287,7 @@ body::before {
 	grid-template-rows: repeat(3, 56px);
 	gap: 6px;
 	justify-content: center;
-	margin-top: 14px;
+	margin-top: 10px;
 	user-select: none;
 }
 .dpad button {
@@ -303,6 +304,14 @@ body::before {
 .dpad-mid { grid-column: 2; grid-row: 2; font-size: 1rem !important; }
 .dpad-right { grid-column: 3; grid-row: 2; }
 .dpad-down { grid-column: 2; grid-row: 3; }
+.dpad-finger { grid-column: 3; grid-row: 3; color: #8d7aa8 !important; }
+.dpad-finger.ready { color: #fff !important; background: #6a1fd1 !important; box-shadow: 0 0 10px #c77dff; }
+
+/* Star Finger recharge meter in the banner */
+.finger-meter { width: 100%; font-size: 0.9rem; color: #b9a6d6; }
+.finger-meter[hidden] { display: none; }
+.finger-meter b { color: #8d7aa8; }
+.finger-meter.ready b { color: #e0c8ff; text-shadow: 0 0 8px #c77dff; }
 @media (hover: none) and (pointer: coarse) {
 	.dpad { display: grid; }
 }

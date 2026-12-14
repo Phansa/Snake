@@ -23,6 +23,14 @@
 				<canvas id="board" width="400" height="400" aria-label="Game board"></canvas>
 				<div id="overlay" class="overlay"></div>
 			</div>
+			<div id="dpad" class="dpad" aria-label="Touch controls">
+				<button type="button" class="dpad-up" data-dir="up" aria-label="Up">&#9650;</button>
+				<button type="button" class="dpad-left" data-dir="left" aria-label="Left">&#9664;</button>
+				<button type="button" class="dpad-mid" data-dir="action" aria-label="Start or pause">&#10073;&#10073;</button>
+				<button type="button" class="dpad-right" data-dir="right" aria-label="Right">&#9654;</button>
+				<button type="button" class="dpad-down" data-dir="down" aria-label="Down">&#9660;</button>
+				<button type="button" id="fingerBtn" class="dpad-finger" data-dir="finger" aria-label="Star Finger">&#9733;</button>
+			</div>
 			<div id="roundBanner" class="round-banner" aria-live="polite">
 				<span id="bannerLabel" class="banner-label">Choose a mode</span>
 				<div id="bannerClock" class="banner-clock" hidden>
@@ -38,6 +46,7 @@
 					</svg>
 					<span id="clockText" class="clock-text"></span>
 				</div>
+				<div id="fingerMeter" class="finger-meter" hidden>&#9733; Star Finger: <b id="fingerState"></b></div>
 				<span id="bannerSub" class="banner-sub"></span>
 			</div>
 			<section class="settings" aria-label="Sound settings">
@@ -54,13 +63,6 @@
 				</label>
 				<p id="musicStatus" class="music-status" aria-live="polite"></p>
 			</section>
-			<div id="dpad" class="dpad" aria-label="Touch controls">
-				<button type="button" class="dpad-up" data-dir="up" aria-label="Up">&#9650;</button>
-				<button type="button" class="dpad-left" data-dir="left" aria-label="Left">&#9664;</button>
-				<button type="button" class="dpad-mid" data-dir="action" aria-label="Start or pause">&#10073;&#10073;</button>
-				<button type="button" class="dpad-right" data-dir="right" aria-label="Right">&#9654;</button>
-				<button type="button" class="dpad-down" data-dir="down" aria-label="Down">&#9660;</button>
-			</div>
 		</section>
 
 		<aside class="panel">
@@ -90,9 +92,11 @@
 					<li><b>Move:</b> arrow keys or W A S D (swipe or the pad on phones).</li>
 					<li><b>Start / continue:</b> Space or Enter. <b>Pause:</b> P or Esc.</li>
 					<li>Ram the blue square to damage DIO. A longer tail hits harder.</li>
+					<li>Hit him again within 4 seconds for a combo: +1 damage per chained hit.</li>
 					<li>Don't hit the walls or your own tail.</li>
 					<li>Red lanes mean knives are coming. A knife to the head costs time; one to the body cuts your tail.</li>
 					<li>Grab the <span class="clock">&#9201;</span> clock to stop time yourself: DIO, his knives and the timer freeze, you deal extra damage, and you can smash knives.</li>
+					<li><b>Star Finger</b> (F, or &#9733; on phones): Star Platinum's finger strikes DIO wherever he is and gives you +1 second. Then it recharges.</li>
 					<li>Once per fight DIO drops a <b>Road Roller</b>: most of the board turns red for 3 seconds. Get your head into the green lane or get crushed, losing time and half your snake. Not even your time stop can block it.</li>
 					<li>Bring DIO's health to zero before the 3 minutes run out. He gets tougher every minute.</li>
 				</ul>

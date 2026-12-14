@@ -7,10 +7,13 @@ A snake fight against DIO. Website can be found at https://phansa.github.io/Snak
 - Pick **Easy**, **Medium** or **Hard**, then press Space (or tap Start).
 - Steer with the arrow keys or W A S D. On phones, swipe the board or use the on-screen pad.
 - Ram DIO (the blue square) to damage him. Every hit grows your tail, and a longer tail hits harder.
+- Hit DIO again within 4 seconds to build a combo: each chained hit does +1 extra damage (up to +4).
 - Don't hit the walls or your own tail: every crash costs time.
 - Red lanes warn that DIO is throwing knives. A knife to the head costs time; one to the body cuts your tail off.
 - When DIO shouts "ZA WARUDO!" he stops time: you freeze while he repositions and surrounds you with knives.
 - Grab the gold clock to stop time yourself. DIO, his knives and the clock freeze, your hits deal +1 damage, and you can smash knives.
+- Press F (or ★ on phones) for Star Finger: Star Platinum's finger strikes DIO wherever he is and gives +1 second, then recharges (12/15/20 seconds by mode).
+- If DIO's ZA WARUDO knives surround you, there's a 20% chance Jotaro's book under his coat blocks them all.
 - Once per fight DIO drops a Road Roller: most of the board turns red for 3 seconds and only a two-column green lane is safe. Get caught and you lose time and half your snake; your time stop can't block it.
 - Drain DIO's health before the 3-minute clock runs out. He gets faster and more aggressive every minute.
 - P or Esc pauses. Hi-scores are saved per difficulty in your browser.
