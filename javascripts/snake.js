@@ -2085,25 +2085,228 @@
 		}
 	}
 
-	// A see-through, glowing spirit: a few shimmering copies of a figure,
-	// fading out toward the feet like a ghost.
-	function spiritGhost(x, y, k, who, lt, punch) {
-		var glow = who === 'star' ? '#b07bff' : '#ffd94a';
+	// Guardian spirits: two original, see-through, glowing figures that mirror each other.
+	// 'star' is night: purple, a flame mane, white eyes, a gold star on its chest, sparkles.
+	// 'world' is day and time: gold, a turning crown of sun rays, red eyes, a ticking clock on its chest, orbiting gears.
+	// (x, y) is where its feet are. punch: 0 = arms at rest, otherwise both fists jab toward the foe.
+	// opts.alpha fades the whole spirit in.
+	function spiritGhost(x, y, k, who, lt, punch, opts) {
+		opts = opts || {};
+		var fadeIn = opts.alpha === undefined ? 1 : opts.alpha;
+		var night = who === 'star';
+		var face = night ? 1 : -1; // the purple spirit faces right, the gold one left
 		var bob = Math.sin(lt / 260) * 4;
 		ctx.save();
+		ctx.translate(x, y + bob);
+		ctx.scale(k, k);
+		drawSpiritBody(night, face, lt, punch, (0.14) * fadeIn, -face * 7, 2); // a faint trailing echo
+		drawSpiritBody(night, face, lt, punch, (0.78 + Math.sin(lt / 90) * 0.06) * fadeIn, 0, 0);
+		ctx.restore();
+	}
+
+	function drawSpiritBody(night, face, lt, punch, alpha, ox, oy) {
+		var main = night ? '#8f5cff' : '#f2c230';
+		var light = night ? '#e2d4ff' : '#fff3c0';
+		var deep = night ? '#4b1fa8' : '#a86a00';
+		var glow = night ? '#b58cff' : '#ffd94a';
+		ctx.save();
+		ctx.translate(ox, oy);
+		ctx.globalAlpha = alpha;
 		ctx.shadowColor = glow;
-		ctx.shadowBlur = 18;
-		for (var e = 2; e >= 0; e--) { // trailing echoes, then the spirit itself
-			ctx.globalAlpha = e ? 0.12 : 0.5 + Math.sin(lt / 90) * 0.08;
-			stickFigure(x - e * 6 * (who === 'star' ? 1 : -1), y + bob - e * 3, k, who, lt / 50, punch);
+		ctx.shadowBlur = 16;
+		var hy = -100; // head centre
+
+		// Behind the head: a flame mane (night) or a turning crown of sun rays (day).
+		if (night) {
+			for (var f = 0; f < 7; f++) {
+				var fx = -14 + f * 4.7, h = 26 + Math.sin(lt / 70 + f * 1.7) * 8 + (f === 3 ? 10 : 0);
+				var lean = -face * (6 + Math.sin(lt / 110 + f) * 4);
+				var fg = ctx.createLinearGradient(0, hy - 6, 0, hy - 14 - h);
+				fg.addColorStop(0, main);
+				fg.addColorStop(1, 'rgba(226,212,255,0)');
+				ctx.fillStyle = fg;
+				ctx.beginPath();
+				ctx.moveTo(fx - 6, hy - 6);
+				ctx.quadraticCurveTo(fx + lean * 0.4, hy - 14 - h * 0.5, fx + lean, hy - 14 - h);
+				ctx.quadraticCurveTo(fx + 2 + lean * 0.3, hy - 14 - h * 0.4, fx + 6, hy - 6);
+				ctx.fill();
+			}
+		} else {
+			ctx.save();
+			ctx.translate(0, hy);
+			ctx.rotate(lt / 900);
+			ctx.fillStyle = main;
+			for (var r = 0; r < 12; r++) {
+				ctx.rotate(Math.PI / 6);
+				var len = r % 2 ? 26 : 34;
+				ctx.beginPath(); ctx.moveTo(-4, -15); ctx.lineTo(0, -len); ctx.lineTo(4, -15); ctx.fill();
+			}
+			ctx.restore();
+		}
+
+		// Legs: tapered, fading into wisps.
+		var lg = ctx.createLinearGradient(0, -46, 0, 0);
+		lg.addColorStop(0, main);
+		lg.addColorStop(1, night ? 'rgba(143,92,255,0)' : 'rgba(242,194,48,0)');
+		ctx.fillStyle = lg;
+		for (var side = -1; side <= 1; side += 2) {
+			ctx.beginPath();
+			ctx.moveTo(side * 3, -46); ctx.lineTo(side * 13, -46);
+			ctx.lineTo(side * 16, -2); ctx.lineTo(side * 9, -2);
+			ctx.closePath();
+			ctx.fill();
+		}
+
+		// Torso: broad shoulders narrowing to the waist.
+		var tg = ctx.createLinearGradient(0, -84, 0, -42);
+		tg.addColorStop(0, light);
+		tg.addColorStop(1, main);
+		ctx.fillStyle = tg;
+		ctx.beginPath();
+		ctx.moveTo(-26, -82); ctx.quadraticCurveTo(0, -90, 26, -82);
+		ctx.lineTo(13, -44); ctx.lineTo(-13, -44);
+		ctx.closePath();
+		ctx.fill();
+		ctx.fillStyle = main; // neck
+		ctx.fillRect(-5, -88, 10, 8);
+
+		// Arms: thick, with big fists. At rest they hang at its sides; in a fight both jab forward.
+		ctx.strokeStyle = main;
+		ctx.lineWidth = 9;
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+		var fists;
+		if (punch) {
+			fists = [[face * 50, -80 + punch * 0.7, face * 20, -84], [face * 46, -64 - punch * 0.7, face * 18, -70]];
+		} else {
+			fists = [[-30, -50, -27, -70], [30, -50, 27, -70]];
+		}
+		for (var a = 0; a < 2; a++) {
+			var sx = a ? 22 * (punch ? face * 0.4 : 1) : -22 * (punch ? -face * 0.4 : 1);
+			if (!punch) sx = a ? 24 : -24;
+			ctx.beginPath();
+			ctx.moveTo(sx, -80);
+			ctx.lineTo(fists[a][2], fists[a][3]);
+			ctx.lineTo(fists[a][0], fists[a][1]);
+			ctx.stroke();
+			ctx.fillStyle = light;
+			ctx.beginPath(); ctx.arc(fists[a][0], fists[a][1], 7.5, 0, Math.PI * 2); ctx.fill();
+		}
+
+		// Head.
+		var hg = ctx.createRadialGradient(-4, hy - 5, 2, 0, hy, 17);
+		hg.addColorStop(0, light);
+		hg.addColorStop(1, main);
+		ctx.fillStyle = hg;
+		ctx.beginPath(); ctx.arc(0, hy, 16, 0, Math.PI * 2); ctx.fill();
+
+		// Eyes: calm white glow (night) or narrow red slits (day).
+		ctx.shadowBlur = 10;
+		if (night) {
+			ctx.shadowColor = '#fff';
+			ctx.fillStyle = '#ffffff';
+			ctx.beginPath(); ctx.ellipse(face * 5 - 4, hy - 1, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.ellipse(face * 5 + 5, hy - 1, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+		} else {
+			ctx.shadowColor = '#ff2a2a';
+			ctx.fillStyle = '#ff3b3b';
+			for (var ey = 0; ey < 2; ey++) {
+				var ex = face * 5 + (ey ? 5 : -4);
+				ctx.beginPath(); ctx.moveTo(ex - 4, hy - 3); ctx.lineTo(ex + 4, hy - 1); ctx.lineTo(ex - 4, hy + 1); ctx.closePath(); ctx.fill();
+			}
+		}
+
+		// Chest emblem: a gold star (night) or a dark clock with ticking hands (day).
+		var cx = 0, cy = -66;
+		if (night) {
+			ctx.shadowColor = '#ffd400';
+			ctx.shadowBlur = 14;
+			ctx.fillStyle = '#ffd400';
+			ctx.beginPath();
+			for (var sp = 0; sp < 10; sp++) {
+				var ang = -Math.PI / 2 + sp * Math.PI / 5, rad = sp % 2 ? 4 : 10;
+				ctx.lineTo(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+			}
+			ctx.closePath();
+			ctx.fill();
+		} else {
+			ctx.shadowBlur = 6;
+			ctx.shadowColor = deep;
+			ctx.fillStyle = '#2a0f3d';
+			ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+			ctx.strokeStyle = '#ffd400';
+			ctx.lineWidth = 1.6;
+			ctx.stroke();
+			for (var tk = 0; tk < 12; tk++) {
+				var ta = tk * Math.PI / 6;
+				ctx.beginPath();
+				ctx.moveTo(cx + Math.cos(ta) * 7.5, cy + Math.sin(ta) * 7.5);
+				ctx.lineTo(cx + Math.cos(ta) * 9, cy + Math.sin(ta) * 9);
+				ctx.stroke();
+			}
+			var mh = lt / 160, hh = lt / 1900; // the hands tick round
+			ctx.lineWidth = 1.8;
+			ctx.beginPath();
+			ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(mh) * 7, cy - Math.cos(mh) * 7);
+			ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.sin(hh) * 4.5, cy - Math.cos(hh) * 4.5);
+			ctx.stroke();
+		}
+
+		// Around it: twinkling sparkles (night) or little gears orbiting (day).
+		ctx.shadowBlur = 8;
+		ctx.shadowColor = glow;
+		if (night) {
+			for (var tw = 0; tw < 6; tw++) {
+				var tx = Math.sin(tw * 2.3) * 44, ty = -30 - tw * 16;
+				var tsz = 2 + 2.2 * Math.abs(Math.sin(lt / 160 + tw * 1.3));
+				ctx.fillStyle = '#ffffff';
+				ctx.beginPath();
+				ctx.moveTo(tx, ty - tsz * 2); ctx.lineTo(tx + tsz * 0.5, ty); ctx.lineTo(tx, ty + tsz * 2); ctx.lineTo(tx - tsz * 0.5, ty); ctx.closePath();
+				ctx.moveTo(tx - tsz * 2, ty); ctx.lineTo(tx, ty + tsz * 0.5); ctx.lineTo(tx + tsz * 2, ty); ctx.lineTo(tx, ty - tsz * 0.5); ctx.closePath();
+				ctx.fill();
+			}
+		} else {
+			for (var g = 0; g < 4; g++) {
+				var ga = lt / 700 + g * Math.PI / 2;
+				var gx = Math.cos(ga) * 46, gy = -64 + Math.sin(ga) * 40;
+				ctx.save();
+				ctx.translate(gx, gy);
+				ctx.rotate(lt / 300 * (g % 2 ? 1 : -1));
+				ctx.fillStyle = main;
+				ctx.beginPath();
+				for (var tooth = 0; tooth < 16; tooth++) {
+					var ra = tooth * Math.PI / 8, rr = tooth % 2 ? 4 : 6;
+					ctx.lineTo(Math.cos(ra) * rr, Math.sin(ra) * rr);
+				}
+				ctx.closePath();
+				ctx.fill();
+				ctx.fillStyle = deep;
+				ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+				ctx.restore();
+			}
 		}
 		ctx.restore();
-		// Fade the legs into wisps.
-		var fade = ctx.createLinearGradient(0, y + bob - 60 * k, 0, y + bob + 4);
-		fade.addColorStop(0, 'rgba(18,5,31,0)');
-		fade.addColorStop(1, 'rgba(18,5,31,1)');
-		ctx.fillStyle = fade;
-		ctx.fillRect(x - 40 * k, y + bob - 60 * k, 80 * k, 60 * k + 6);
+	}
+
+	// A plain brown bucket hat sitting on a head at (x, y), for a head of radius r.
+	function bucketHat(x, y, r, tilt) {
+		ctx.save();
+		ctx.translate(x, y - r * 0.5);
+		ctx.rotate(tilt || 0);
+		ctx.fillStyle = '#7a5230'; // short brim sloping down all round
+		ctx.beginPath();
+		ctx.moveTo(-r * 1.05, -r * 0.1);
+		ctx.lineTo(r * 1.05, -r * 0.1);
+		ctx.lineTo(r * 1.42, r * 0.32);
+		ctx.quadraticCurveTo(0, r * 0.5, -r * 1.42, r * 0.32);
+		ctx.closePath();
+		ctx.fill();
+		ctx.fillStyle = '#8b6038'; // rounded crown
+		ctx.beginPath(); ctx.ellipse(0, -r * 0.12, r * 1.05, r * 0.78, 0, Math.PI, 0); ctx.fill();
+		ctx.strokeStyle = 'rgba(60,35,15,0.5)'; // stitching rings
+		ctx.lineWidth = Math.max(0.6, r * 0.06);
+		ctx.beginPath(); ctx.ellipse(0, -r * 0.12, r * 0.7, r * 0.5, 0, Math.PI, 0); ctx.stroke();
+		ctx.beginPath(); ctx.moveTo(-r * 1.2, r * 0.12); ctx.quadraticCurveTo(0, r * 0.3, r * 1.2, r * 0.12); ctx.stroke();
+		ctx.restore();
 	}
 
 	function introSpeedLines(t, color) {
@@ -2171,6 +2374,10 @@
 			g.addColorStop(0, '#120612'); g.addColorStop(0.5, '#3a0f22'); g.addColorStop(1, '#2a2440');
 			ctx.fillStyle = g;
 			ctx.fillRect(-20, -20, W + 40, H + 40);
+			if (lt > 900) { // his guardian spirit rises up behind him, glowing purple
+				var rise = ease((lt - 900) / 1300);
+				spiritGhost(W / 2 - 34, 360 + (1 - rise) * 80, 2.5, 'star', lt, 0, { alpha: rise, noFade: true });
+			}
 			ctx.save();
 			ctx.globalAlpha = 0.85;
 			stickFigure(W / 2 + 10, 350, 2.2 - ease(p) * 0.2, 'jotaro', 0);
@@ -2178,6 +2385,80 @@
 			ctx.fillStyle = 'rgba(20,10,30,' + (0.55 - ease(p) * 0.35) + ')'; // silhouette fades up
 			ctx.fillRect(-20, -20, W + 40, H + 40);
 			if (lt > 1500) introText('JOTARO KUJO', W / 2, 52, 30, '#fff', { shadow: '#5a1030', italic: true, alpha: (lt - 1500) / 500 });
+		} },
+		{ ms: 3800, draw: function (lt, p, now) { // three friends study a photo of the pyramids, a spirit looming behind
+			var bg = ctx.createLinearGradient(0, 0, 0, H);
+			bg.addColorStop(0, '#fffaf0');
+			bg.addColorStop(1, '#ffd27a');
+			ctx.fillStyle = bg;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			// The glowing spirit rises behind the group, smaller than the others' looming spirits.
+			var rise = ease(lt / 1200);
+			spiritGhost(205, 236 + (1 - rise) * 50, 1.35, 'star', lt, 0, { alpha: rise * 0.85, noFade: true }); // behind Jotaro
+			// Three plain stick figures near the middle, looking down at the photo below them.
+			var GY = 250; // where their feet are
+			function friend(x, k, color, reach, jotaro, hat) {
+				ctx.save();
+				ctx.strokeStyle = color;
+				ctx.fillStyle = color;
+				ctx.lineWidth = 5 * k;
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+				ctx.moveTo(x, GY - 40 * k); ctx.lineTo(x - 11 * k, GY); // two legs
+				ctx.moveTo(x, GY - 40 * k); ctx.lineTo(x + 11 * k, GY);
+				ctx.moveTo(x, GY - 40 * k); ctx.lineTo(x, GY - 82 * k); // body
+				var sy = GY - 74 * k;
+				ctx.moveTo(x, sy); ctx.lineTo(x + reach * 24 * k, sy + 20 * k); // two arms, pointing down at it
+				ctx.moveTo(x, sy); ctx.lineTo(x - reach * 14 * k, sy + 26 * k);
+				ctx.stroke();
+				ctx.restore();
+				if (jotaro) { // his face icon and cap, as in his other scenes
+					var fr = 15 * k, fy = GY - 98 * k;
+					introFace(jotaroImg, JOTARO_FACE, x, fy, fr);
+					ctx.fillStyle = '#16213f';
+					ctx.fillRect(x - fr, fy - fr - 2 * k, fr * 2, 7 * k);
+					ctx.fillRect(x, fy - fr + 3 * k, fr + 6 * k, 3 * k);
+					return;
+				}
+				ctx.fillStyle = color;
+				ctx.beginPath(); ctx.arc(x, GY - 98 * k, 13 * k, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#fff'; // eyes glancing down toward the photo
+				ctx.fillRect(x + reach * 4 * k - 1.5 * k, GY - 96 * k, 3 * k, 3 * k);
+				if (hat) bucketHat(x, GY - 98 * k, 13 * k, -0.06);
+			}
+			friend(110, 1.0, '#8e3b2a', 1);
+			friend(300, 1.0, '#5b4a3a', -1, false, true);
+			friend(205, 1.1, '#1d2b5c', 0.3, true);
+			// The instant photo at the bottom of the screen, tilting into view.
+			var pop = ease((lt - 300) / 600);
+			ctx.save();
+			ctx.translate(205, 328);
+			ctx.rotate(-0.06 + (1 - pop) * 0.5);
+			ctx.scale(0.5 + pop * 0.35, 0.5 + pop * 0.35);
+			ctx.fillStyle = '#fbfbf5'; // white border
+			ctx.shadowColor = 'rgba(0,0,0,0.35)';
+			ctx.shadowBlur = 12;
+			ctx.fillRect(-58, -62, 116, 128);
+			ctx.shadowBlur = 0;
+			var sky = ctx.createLinearGradient(0, -52, 0, 40);
+			sky.addColorStop(0, '#f39c4a');
+			sky.addColorStop(1, '#ffe0a3');
+			ctx.fillStyle = sky;
+			ctx.fillRect(-50, -54, 100, 94);
+			ctx.fillStyle = '#ffef9a'; // sun
+			ctx.beginPath(); ctx.arc(28, -30, 10, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#d9a45a'; // sand
+			ctx.fillRect(-50, 22, 100, 18);
+			var pyr = [[-22, 22, 30, 42], [12, 22, 24, 32], [36, 22, 14, 20]];
+			for (var q = 0; q < pyr.length; q++) { // three pyramids, lit on one side
+				var px = pyr[q][0], py = pyr[q][1], hw = pyr[q][2], ph = pyr[q][3];
+				ctx.fillStyle = '#c98a3e';
+				ctx.beginPath(); ctx.moveTo(px - hw, py); ctx.lineTo(px, py - ph); ctx.lineTo(px + hw, py); ctx.closePath(); ctx.fill();
+				ctx.fillStyle = '#a86f2c';
+				ctx.beginPath(); ctx.moveTo(px, py - ph); ctx.lineTo(px + hw, py); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+			}
+			ctx.restore();
+			if (lt > 1500) introText('Next stop: EGYPT', W / 2, 40, 28, '#5a2a0a', { stroke: '#fff8e6', italic: true, alpha: (lt - 1500) / 500 });
 		} },
 		{ ms: 5000, draw: function (lt, p) { // the map: Japan to Egypt in 50 days
 			ctx.fillStyle = '#0b1e3a';
@@ -2348,9 +2629,6 @@
 			ctx.beginPath(); ctx.arc(0, 29, 6, 0, Math.PI); ctx.fill();
 			ctx.fillStyle = '#222'; // eyes
 			ctx.fillRect(-5, 21, 3, 3); ctx.fillRect(2, 21, 3, 3);
-			ctx.fillStyle = '#6b4a2a'; // wide explorer's hat
-			ctx.fillRect(-15, 12, 30, 4);
-			ctx.fillRect(-8, 5, 16, 8);
 			ctx.strokeStyle = '#3b3b3b';
 			ctx.lineWidth = 5;
 			ctx.lineCap = 'round';
@@ -2363,6 +2641,7 @@
 			ctx.moveTo(0, 72); ctx.lineTo(-10 - kick, 102); // two legs
 			ctx.moveTo(0, 72); ctx.lineTo(10 - kick, 102);
 			ctx.stroke();
+			bucketHat(0, 24, 11, 0); // bucket hat, on top so his raised arms don't hide it
 			ctx.restore();
 			for (var w = 0; w < 6; w++) { // whoosh lines behind the swing
 				ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 - w * 0.07) + ')';
@@ -2508,6 +2787,76 @@
 				if (d > 700 && d < 820) s.shake = 16;
 				introText('ROAD ROLLER DA!', W / 2, 60, 34, '#ffd400', { shadow: '#8a0000', italic: true, scale: 1 + Math.max(0, 0.6 - d / 500) });
 			}
+		} },
+		{ ms: 4200, draw: function (lt) { // a road roller flattens a stick figure into a snake
+			ctx.fillStyle = '#1a0f2b';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.fillStyle = '#2c1d44'; // ground
+			ctx.fillRect(-20, 300, W + 40, 140);
+			var gx = 105, gy = 300; // where the figure stands
+			var drop = ease((lt - 400) / 500); // the roller falls from 400ms to 900ms
+			var flat = lt >= 900;
+			if (!flat) { // a plain stick figure, two arms and two legs, looking up in alarm
+				ctx.strokeStyle = '#e9e4ff';
+				ctx.lineWidth = 5;
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+				ctx.moveTo(gx, gy - 40); ctx.lineTo(gx - 12, gy); // legs
+				ctx.moveTo(gx, gy - 40); ctx.lineTo(gx + 12, gy);
+				ctx.moveTo(gx, gy - 40); ctx.lineTo(gx, gy - 82); // body
+				ctx.moveTo(gx, gy - 72); ctx.lineTo(gx - 22, gy - 96); // arms up
+				ctx.moveTo(gx, gy - 72); ctx.lineTo(gx + 22, gy - 96);
+				ctx.stroke();
+				ctx.fillStyle = '#e9e4ff';
+				ctx.beginPath(); ctx.arc(gx, gy - 98, 15, 0, Math.PI * 2); ctx.fill();
+				ctx.fillStyle = '#1a0f2b'; // wide eyes and an "O" mouth
+				ctx.beginPath(); ctx.arc(gx - 5, gy - 101, 2.5, 0, Math.PI * 2); ctx.arc(gx + 5, gy - 101, 2.5, 0, Math.PI * 2); ctx.fill();
+				ctx.beginPath(); ctx.arc(gx, gy - 92, 3, 0, Math.PI * 2); ctx.fill();
+				if (lt < 400) introText('!', gx + 26, gy - 128, 30, '#ffd400', { shadow: '#5a0000' });
+			} else { // flattened on the ground
+				ctx.fillStyle = '#e9e4ff';
+				ctx.beginPath(); ctx.ellipse(gx, gy - 3, 42, 5, 0, 0, Math.PI * 2); ctx.fill();
+			}
+			// The road roller drops on the figure, then lifts away.
+			var lift = lt > 1300 ? ease((lt - 1300) / 500) : 0;
+			if (lift < 1) {
+				ctx.save();
+				ctx.translate(gx, -132 + drop * 380 - lift * 420);
+				ctx.scale(0.9, 0.9);
+				drawRoadRollerShape();
+				ctx.restore();
+			}
+			if (lt >= 900 && lt < 1020) s.shake = 16;
+			if (lt >= 900 && lt < 1500) introText('SQUASH!', gx + 40, 170, 34, '#ffd400', { shadow: '#8a0000', italic: true });
+			if (lt > 1700) { // the arrow grows from the flat figure toward the snake
+				var a = ease((lt - 1700) / 400), ax0 = 160, ax1 = 160 + a * 70;
+				ctx.strokeStyle = '#ffd400';
+				ctx.fillStyle = '#ffd400';
+				ctx.lineWidth = 6;
+				ctx.beginPath(); ctx.moveTo(ax0, gy - 20); ctx.lineTo(ax1, gy - 20); ctx.stroke();
+				ctx.beginPath(); ctx.moveTo(ax1 + 14, gy - 20); ctx.lineTo(ax1, gy - 31); ctx.lineTo(ax1, gy - 9); ctx.closePath(); ctx.fill();
+			}
+			if (lt > 2100) { // ...and out slithers a snake
+				var sIn = ease((lt - 2100) / 600), n = 7;
+				for (var i = 0; i < n; i++) { // tail on the left, head last on the right
+					var sx = 262 + i * 18 - (1 - sIn) * 40;
+					var sy = gy - 16 + Math.sin(lt / 110 - i * 0.9) * 6;
+					ctx.globalAlpha = sIn;
+					ctx.fillStyle = i === n - 1 ? '#4f8fbf' : 'hsl(205, 50%, ' + (40 - i * 2) + '%)';
+					roundRect(sx - 8, sy - 8, 16, 16, 5);
+					ctx.fill();
+					if (i === n - 1) { // its head: two eyes and a flicking tongue
+						ctx.fillStyle = '#fff';
+						ctx.fillRect(sx + 1, sy - 4, 3, 3); ctx.fillRect(sx + 1, sy + 1, 3, 3);
+						if (Math.floor(lt / 200) % 2) { ctx.fillStyle = '#ff4d6d'; ctx.fillRect(sx + 8, sy - 1, 7, 2); }
+					} else if (i % 2) {
+						ctx.fillStyle = '#d4a017';
+						ctx.beginPath(); ctx.arc(sx, sy, 2.6, 0, Math.PI * 2); ctx.fill();
+					}
+				}
+				ctx.globalAlpha = 1;
+			}
+			if (lt > 2700) introText('...and became a snake!', W / 2, 380, 22, '#fff', { shadow: '#5a2a8a', italic: true, alpha: (lt - 2700) / 400 });
 		} },
 		{ ms: 5000, draw: function (lt, p, now) { // title card
 			var bg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 300);
