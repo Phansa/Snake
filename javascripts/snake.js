@@ -21,6 +21,7 @@
 	var ROLLER_DROP_MS = 300;
 	var ROLLER_CRASH_MS = 1100;
 	var ROLLERS_PER_FIGHT = 3;
+	var ROLLER_LATE_DODGE_BONUS = 20000; // dodge one in the last minute: +20 seconds
 	var ROLLER_MIN_GAP_MS = 10000; // at least this long from one drop to the next
 	// One Road Roller in each third of the fight, at a random point inside it.
 	// The marks are on the fight clock, so time penalties pull them closer.
@@ -1035,6 +1036,10 @@
 			s.score += 50;
 			sfx('dodged');
 			floatText(hx, hy, 'DODGED! +50', '#4dff88', 20, 1200);
+			if (s.timeLeft <= 60000) { // clutch dodge in the final minute
+				s.timeLeft += ROLLER_LATE_DODGE_BONUS;
+				floatText(W / 2, H / 2, '+20 SECONDS!', '#4dff88', 30, 1600);
+			}
 			setTaunt(pick(TAUNTS.rollerMiss));
 		}
 	}
