@@ -20,7 +20,18 @@
 	var ROLLER_WARN_MS = 3000;
 	var ROLLER_DROP_MS = 300;
 	var ROLLER_CRASH_MS = 1100;
-	var ROLLER_EVERY_MS = 45000; // a Road Roller drops every 45 seconds of fighting
+	var ROLLERS_PER_FIGHT = 3;
+	var ROLLER_MIN_GAP_MS = 10000; // at least this long from one drop to the next
+	// One Road Roller in each third of the fight, at a random point inside it.
+	// The marks are on the fight clock, so time penalties pull them closer.
+	function rollerMarks() {
+		var marks = [], third = FIGHT_MS / ROLLERS_PER_FIGHT;
+		for (var i = 0; i < ROLLERS_PER_FIGHT; i++) {
+			var start = FIGHT_MS - i * third; // clock reading when this third begins
+			marks.push(start - third * (0.2 + Math.random() * 0.6));
+		}
+		return marks;
+	}
 	var ROLLER_SAFE_LANES = 2;
 	var BOOK_BLOCK_CHANCE = 0.2;   // Jotaro's book stops a whole ZA WARUDO knife volley
 	var FINGER_TIME_BONUS = 1000;
@@ -154,7 +165,8 @@
 			speech: null,      // Jotaro's speech bubble
 			stage: 0,
 			roller: null,      // the Road Roller attack while it is happening
-			rollerIn: 0,       // ms of fighting until the next Road Roller
+			rollerMarks: [],   // fight-clock readings (ms left) at which Road Rollers drop
+			rollerCool: 0,     // ms until another Road Roller may drop
 			dioHpGhost: 0,  // trails behind dioHp to show the chunk just lost
 			ghostDelay: 0,
 			borderColor: '#0000FF'
@@ -417,7 +429,8 @@
 		s.bestCombo = 0;
 		s.timeLeft = FIGHT_MS;
 		// One Road Roller per fight, at a random moment between 0:30 and 2:30 in.
-		s.rollerIn = ROLLER_EVERY_MS;
+		s.rollerMarks = rollerMarks();
+		s.rollerCool = 0;
 		applyStage(1, false);
 		s.power = null;
 		s.powerTimer = s.cfg.powerEvery * 0.6;
@@ -604,9 +617,12 @@
 		if (stage > s.stage) applyStage(stage, true);
 
 		// The Road Roller can't be stopped, not even by your own time stop.
-		s.rollerIn -= dt;
+		if (s.rollerCool > 0) s.rollerCool -= dt;
 		if (s.roller) updateRoller(dt);
-		else if (s.rollerIn <= 0 && !s.dioStop) startRoller();
+		else if (s.rollerMarks.length && s.timeLeft <= s.rollerMarks[0] && s.rollerCool <= 0 && !s.dioStop) {
+			s.rollerMarks.shift();
+			startRoller();
+		}
 		if (s.mode !== 'playing') return;
 
 		// Snake movement on a fixed step.
@@ -934,11 +950,11 @@
 	}
 
 	// ---------------------------------------------------------- Road Roller
-	// Every 45 seconds DIO drops a Road Roller. Most of the board is marked red for
+	// Three times a fight, at random moments, DIO drops a Road Roller. Most of the board is marked red for
 	// three seconds; only a two-column lane is safe. Your time stop can't block it.
 
 	function startRoller() {
-		s.rollerIn = Math.max(s.rollerIn, 0) + ROLLER_EVERY_MS;
+		s.rollerCool = ROLLER_MIN_GAP_MS;
 		var safe = rand(COLS - ROLLER_SAFE_LANES + 1);
 		s.roller = { phase: 'warn', t: ROLLER_WARN_MS, max: ROLLER_WARN_MS, safe: safe, beat: 4, cracks: [] };
 		setTaunt(pick(TAUNTS.roller));
