@@ -14,7 +14,13 @@
 		right: { x: 1, y: 0 }
 	};
 	var OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
-	var ROUNDS = 3;
+	var FIGHT_MS = 180000; // one continuous 3-minute fight
+	var STAGE_MS = 60000;  // DIO gets tougher every minute
+	var STAGES = 3;
+	var ROLLER_WARN_MS = 3000;
+	var ROLLER_DROP_MS = 300;
+	var ROLLER_CRASH_MS = 1100;
+	var ROLLER_SAFE_LANES = 2;
 	var START_LENGTH = 3;
 	var COUNTDOWN_MS = 2100;
 	var DIO_WARN_MS = 900;
@@ -23,25 +29,25 @@
 		easy: {
 			label: 'Easy',
 			desc: 'Slow snake, a gentle DIO. Crashing costs a few seconds.',
-			tick: 150, minTick: 100, hp: 25, roundTime: 75,
+			tick: 150, minTick: 100, hp: 25,
 			attackEvery: 7000, stopChance: 0.2, knives: 1, knifeSpeed: 7, knifeWarn: 1000,
-			dioStopMs: 1200, dodge: 0, crashEndsRound: false, crashPenalty: 3,
+			dioStopMs: 1200, dodge: 0, crashPenalty: 3, rollerPenalty: 4,
 			knifePenalty: 2, powerEvery: 9000, playerStopMs: 5000
 		},
 		medium: {
 			label: 'Medium',
 			desc: 'Faster snake, more knives, and DIO sometimes dodges.',
-			tick: 120, minTick: 75, hp: 35, roundTime: 60,
+			tick: 120, minTick: 75, hp: 35,
 			attackEvery: 5000, stopChance: 0.3, knives: 2, knifeSpeed: 9, knifeWarn: 800,
-			dioStopMs: 1600, dodge: 0.2, crashEndsRound: false, crashPenalty: 5,
+			dioStopMs: 1600, dodge: 0.2, crashPenalty: 5, rollerPenalty: 6,
 			knifePenalty: 3, powerEvery: 12000, playerStopMs: 4000
 		},
 		hard: {
 			label: 'Hard',
-			desc: 'Fast and brutal. DIO dodges often, and any crash ends the round.',
-			tick: 95, minTick: 60, hp: 45, roundTime: 50,
+			desc: 'Fast and brutal. DIO dodges often, and every crash costs 8 seconds.',
+			tick: 95, minTick: 60, hp: 45,
 			attackEvery: 3600, stopChance: 0.4, knives: 3, knifeSpeed: 11, knifeWarn: 650,
-			dioStopMs: 2000, dodge: 0.35, crashEndsRound: true, crashPenalty: 0,
+			dioStopMs: 2000, dodge: 0.35, crashPenalty: 8, rollerPenalty: 8,
 			knifePenalty: 4, powerEvery: 15000, playerStopMs: 3500
 		}
 	};
@@ -53,7 +59,10 @@
 		stop: ['ZA WARUDO!', 'TOKI WO TOMARE!'],
 		dodge: ['Too slow!', 'Useless!', 'Over here, fool.'],
 		low: ['How could I, DIO, have been damaged?!', 'Impossible... this cannot be!'],
-		roundLost: ['Maybe next time you\'ll actually damage me.', 'Is that all? MUDA!', 'Pathetic.'],
+		stage: ['Enough playing around!', 'Now I\'m serious!', 'You will not escape DIO!'],
+		roller: ['ROAD ROLLER DA!'],
+		rollerHit: ['WRYYYYY!', 'Crushed like an insect!'],
+		rollerMiss: ['WHAT?! You dodged the Road Roller?!'],
 		crash: ['Crashed into yourself? How amusing.', 'The wall wins. Not you.'],
 		playerStop: ['What?! You can move in stopped time?!', 'This power... it\'s the same as mine!'],
 		win: ['NOOOOO! How could I, DIO, lose?!'],
@@ -65,6 +74,11 @@
 	var canvas, ctx, overlay, els = {};
 	var dioImg = new Image();
 	dioImg.src = 'images/DioSource.png';
+	// Jotaro's face for the snake's head, cut from the page's background art.
+	var JOTARO_ART = 'https://i.ytimg.com/vi/qjwlV0sZNc4/maxresdefault.jpg';
+	var JOTARO_FACE = { x: 620, y: 55, size: 170 }; // crop within the 1280x720 image
+	var jotaroImg = new Image();
+	jotaroImg.src = JOTARO_ART;
 
 	var selectedDiff = 'medium';
 	var hiscores = loadHiscores();
@@ -76,7 +90,7 @@
 
 	function freshState() {
 		return {
-			mode: 'menu',          // menu | countdown | playing | paused | roundEnd | victory | defeat
+			mode: 'menu',          // menu | countdown | playing | paused | victory | defeat
 			pausedFrom: null,
 			diff: selectedDiff,
 			cfg: DIFFICULTIES[selectedDiff],
@@ -110,6 +124,13 @@
 			particles: [],
 			floaters: [],
 			afterimages: [],
+			impacts: [],
+			hits: 0,
+			stage: 0,
+			roller: null,      // the Road Roller attack while it is happening
+			rollerAt: 0,       // fight time (ms) at which this fight's Road Roller comes
+			dioHpGhost: 0,  // trails behind dioHp to show the chunk just lost
+			ghostDelay: 0,
 			borderColor: '#0000FF'
 		};
 	}
@@ -217,8 +238,11 @@
 			case 'dodge': tone(700, 0.12, 'sine', 0.05, 300); break;
 			case 'count': tone(660, 0.08, 'square', 0.05); break;
 			case 'go': tone(990, 0.2, 'square', 0.06, 1320); break;
-			case 'roundEnd': tone(440, 0.18, 'square', 0.06); tone(330, 0.18, 'square', 0.06, null, 0.2); tone(220, 0.4, 'square', 0.06, null, 0.4); break;
 			case 'win': [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i === 3 ? 0.5 : 0.14, 'square', 0.06, null, i * 0.13); }); break;
+			case 'stage': tone(150, 0.25, 'sawtooth', 0.08, 300); tone(300, 0.3, 'square', 0.05, 150, 0.2); break;
+			case 'rumble': tone(55, 1.2, 'sawtooth', 0.09, 70); tone(82, 1.2, 'square', 0.04, 60, 0.1); break;
+			case 'crush': tone(120, 0.6, 'sawtooth', 0.14, 30); tone(60, 0.8, 'square', 0.1, 25, 0.05); break;
+			case 'dodged': tone(660, 0.1, 'square', 0.06, 990); tone(990, 0.15, 'square', 0.06, 1320, 0.1); break;
 			case 'tick': tone(1800, 0.03, 'square', 0.03); break;
 			case 'tock': tone(1300, 0.03, 'square', 0.03); break;
 		}
@@ -243,7 +267,7 @@
 		'Fighting Gold': '590984439',      // Fighting Gold, uploaded by Yuzuki
 		'Kpop': '209600639'                // Without U remix, by tacoemoji
 	};
-	var MUSIC_VOLUME = 40;
+	var DEFAULT_MUSIC_VOLUME = 40;
 	var MUSIC_TIMEOUT_MS = 10000;
 	var musicLoadTimer = null;
 	var failedSongs = {};
@@ -255,6 +279,31 @@
 	}
 
 	function setMusicStatus(text) { els.musicStatus.textContent = text; }
+
+	function musicVolume() { return Number(els.musicVolume.value); }
+
+	function setMusicVolume(v) {
+		els.musicVolume.value = v;
+		els.musicVolumeText.textContent = v + '%';
+		var widget = musicWidget();
+		if (widget) widget.setVolume(v);
+		try { localStorage.setItem('phansaSnakeVolume', String(v)); } catch (e) { /* storage blocked */ }
+	}
+
+	function loadVolumePref() {
+		try {
+			var v = parseInt(localStorage.getItem('phansaSnakeVolume'), 10);
+			return isNaN(v) ? DEFAULT_MUSIC_VOLUME : Math.max(0, Math.min(100, v));
+		} catch (e) { return DEFAULT_MUSIC_VOLUME; }
+	}
+
+	function loadMusicPref() {
+		try { return localStorage.getItem('phansaSnakeMusic') !== 'off'; } catch (e) { return true; }
+	}
+
+	function saveMusicPref(on) {
+		try { localStorage.setItem('phansaSnakeMusic', on ? 'on' : 'off'); } catch (e) { /* storage blocked */ }
+	}
 
 	function stopMusic() {
 		var frame = document.getElementById('music');
@@ -298,7 +347,7 @@
 		widget.bind(SC.Widget.Events.READY, function () {
 			if (!mine()) return;
 			ready = true;
-			widget.setVolume(MUSIC_VOLUME);
+			widget.setVolume(musicVolume());
 			widget.getCurrentSound(function (sound) {
 				if (!sound) songFailed(song);
 				else widget.play();
@@ -341,32 +390,38 @@
 		s.cfg = DIFFICULTIES[diffKey];
 		s.dioMaxHp = s.cfg.hp;
 		s.dioHp = s.cfg.hp;
-		setTaunt(pick(TAUNTS.start));
-		startRound();
-	}
-
-	function startRound() {
-		var c = s.cfg;
-		s.round += 1;
-		var r = s.round - 1; // difficulty ramps each round
-		s.tickMs = Math.max(c.minTick, Math.round(c.tick * (1 - 0.12 * r)));
-		s.attackEvery = c.attackEvery * (1 - 0.15 * r);
-		s.knifeCount = c.knives + (r >= 2 ? 1 : 0);
-		s.timeLeft = c.roundTime * 1000;
-		s.knives = [];
-		s.warnings = [];
+		s.dioHpGhost = s.cfg.hp;
+		s.timeLeft = FIGHT_MS;
+		// One Road Roller per fight, at a random moment between 0:30 and 2:30 in.
+		s.rollerAt = 30000 + Math.random() * 120000;
+		applyStage(1, false);
 		s.power = null;
-		s.powerTimer = c.powerEvery * 0.6;
+		s.powerTimer = s.cfg.powerEvery * 0.6;
 		s.attackTimer = s.attackEvery * 0.8 + 1000;
-		s.playerStop = 0;
-		s.dioStop = null;
-		s.dodgeCd = 0;
 		resetSnake();
 		s.dio = freeCell(6);
 		s.countdown = COUNTDOWN_MS;
 		s.mode = 'countdown';
 		hideOverlay();
-		if (r > 0) setTaunt(pick(TAUNTS.start));
+		setTaunt(pick(TAUNTS.start));
+	}
+
+	function fightElapsed() { return FIGHT_MS - s.timeLeft; }
+
+	// DIO escalates each minute: faster snake, more frequent attacks, more knives.
+	function applyStage(n, announce) {
+		var c = s.cfg;
+		var r = n - 1;
+		s.stage = n;
+		s.tickMs = Math.max(c.minTick, Math.round(c.tick * (1 - 0.12 * r)));
+		s.attackEvery = c.attackEvery * (1 - 0.15 * r);
+		s.knifeCount = c.knives + (r >= 2 ? 1 : 0);
+		if (!announce) return;
+		sfx('stage');
+		s.shake = 8;
+		floatText(W / 2, H / 2 - 20, n === STAGES ? 'FINAL MINUTE!' : 'DIO gets serious!', '#ff5050', 26, 1400);
+		setTaunt(pick(TAUNTS.stage));
+		popBanner();
 	}
 
 	function resetSnake() {
@@ -379,25 +434,19 @@
 		if (s.dio && onSnake(s.dio.x, s.dio.y) >= 0) s.dio = freeCell(6);
 	}
 
-	function endRound(reason) {
+	// The mode after this one, or null after Hard.
+	function nextDifficulty(key) {
+		var keys = Object.keys(DIFFICULTIES);
+		return keys[keys.indexOf(key) + 1] || null;
+	}
+
+	function timeUp() {
 		s.knives = [];
 		s.warnings = [];
 		s.dioStop = null;
 		s.playerStop = 0;
-		if (s.round >= ROUNDS) {
-			defeat();
-			return;
-		}
-		s.mode = 'roundEnd';
-		setTaunt(pick(reason === 'crash' ? TAUNTS.crash : TAUNTS.roundLost));
-		sfx('roundEnd'); // "Mada mada" is saved for losing the whole fight
-		showOverlay(
-			'<h2>' + (reason === 'crash' ? 'You crashed!' : 'Time\'s up!') + '</h2>' +
-			'<p class="big">DIO has <b>' + s.dioHp + '</b> / ' + s.dioMaxHp + ' HP left.</p>' +
-			'<p>Round ' + (s.round + 1) + ' of ' + ROUNDS + ' is faster and nastier.</p>' +
-			'<div class="btn-row"><button class="btn primary" data-action="next">Round ' + (s.round + 1) + '</button></div>' +
-			'<p class="small">Press Space or tap to continue.</p>'
-		);
+		s.roller = null;
+		defeat();
 	}
 
 	function defeat() {
@@ -406,7 +455,7 @@
 		setTaunt(pick(TAUNTS.lose));
 		playClip('sounds/GenjiMadaMada.ogg');
 		showOverlay(
-			'<h2>DIO wins</h2>' +
+			'<h2>Time\'s up! DIO wins</h2>' +
 			'<p class="big">DIO survived with <b>' + s.dioHp + '</b> / ' + s.dioMaxHp + ' HP.</p>' +
 			'<p>Score: <b>' + s.score + '</b>' + (isNew ? ' &mdash; new ' + s.cfg.label + ' hi-score!' : '') + '</p>' +
 			'<div class="btn-row">' +
@@ -417,25 +466,28 @@
 
 	function victory() {
 		s.mode = 'victory';
-		var bonus = Math.ceil(Math.max(0, s.timeLeft) / 1000) * 5 + (ROUNDS - s.round) * 100;
+		var next = nextDifficulty(s.diff);
+		var bonus = Math.ceil(Math.max(0, s.timeLeft) / 1000) * 5;
 		s.score += bonus;
 		var isNew = saveHiscore();
 		s.knives = [];
 		s.warnings = [];
 		s.dioStop = null;
+		s.roller = null;
 		burst(s.dio.x, s.dio.y, '#ffd400', 60);
 		s.shake = 14;
 		setTaunt(pick(TAUNTS.win));
 		sfx('win');
 		showOverlay(
 			'<h2>You defeated DIO!</h2>' +
-			'<p class="big">Finished in round ' + s.round + ' on ' + s.cfg.label + '.</p>' +
+			'<p class="big">Beat him with ' + formatTime(s.timeLeft) + ' to spare on ' + s.cfg.label + '.</p>' +
 			'<p>Score: <b>' + s.score + '</b> (includes +' + bonus + ' speed bonus)' +
 			(isNew ? '<br>New ' + s.cfg.label + ' hi-score!' : '') + '</p>' +
 			'<div class="btn-row">' +
 			'<button class="btn primary" data-action="video">See how the fight ends</button>' +
-			'<button class="btn" data-action="retry">Play again</button>' +
-			'<button class="btn" data-action="menu">Change mode</button></div>'
+			(next ? '<button class="btn next" data-action="nextdiff">Next: ' + DIFFICULTIES[next].label + ' &rarr;</button>' :
+				'<button class="btn" data-action="menu">Change mode</button>') +
+			'<button class="btn" data-action="retry">Play again</button></div>'
 		);
 	}
 
@@ -459,7 +511,6 @@
 	function primaryAction() {
 		switch (s.mode) {
 			case 'menu': newFight(selectedDiff); break;
-			case 'roundEnd': startRound(); break;
 			case 'victory':
 			case 'defeat': newFight(s.diff); break;
 			case 'paused': togglePause(); break;
@@ -519,10 +570,17 @@
 			s.timeLeft -= dt;
 			if (s.timeLeft <= 0) {
 				s.timeLeft = 0;
-				endRound('time');
+				timeUp();
 				return;
 			}
 		}
+		var stage = Math.min(STAGES, 1 + Math.floor(fightElapsed() / STAGE_MS));
+		if (stage > s.stage) applyStage(stage, true);
+
+		// The Road Roller can't be stopped, not even by your own time stop.
+		if (s.roller) updateRoller(dt);
+		else if (s.rollerAt && fightElapsed() >= s.rollerAt && !s.dioStop) startRoller();
+		if (s.mode !== 'playing') return;
 
 		// Snake movement on a fixed step.
 		if (s.grace > 0) {
@@ -543,7 +601,7 @@
 			updateWarnings(dt);
 			moveKnives(dt);
 			s.dodgeCd -= dt;
-			if (!s.dioStop) {
+			if (!s.dioStop && !s.roller) {
 				s.attackTimer -= dt;
 				if (s.attackTimer <= 0) dioAttack();
 			}
@@ -587,10 +645,6 @@
 		s.flash = { color: 'rgba(255,0,0,0.35)', life: 250, max: 250 };
 		var h = head();
 		burst(h.x, h.y, '#2ecc40', 18);
-		if (s.cfg.crashEndsRound) {
-			endRound('crash');
-			return;
-		}
 		s.timeLeft -= s.cfg.crashPenalty * 1000;
 		floatText(h.x * CELL + CELL / 2, h.y * CELL, '-' + s.cfg.crashPenalty + 's', '#ff5050', 20, 900);
 		setTaunt(pick(TAUNTS.crash));
@@ -602,11 +656,14 @@
 		var dmg = hitPower();
 		s.dioHp = Math.max(0, s.dioHp - dmg);
 		s.score += dmg * 10;
+		s.hits += 1;
 		s.grow += 1;
 		var px = s.dio.x * CELL + CELL / 2, py = s.dio.y * CELL;
-		burst(s.dio.x, s.dio.y, s.playerStop > 0 ? '#c77dff' : '#4da3ff', 14 + dmg * 4);
-		floatText(px, py, '-' + dmg, '#ff5050', 18 + dmg * 2, 800);
-		if (s.playerStop > 0) floatText(px, py - 20, 'ORA!', '#c77dff', 18, 700);
+		burst(s.dio.x, s.dio.y, s.playerStop > 0 ? '#c77dff' : '#ffd400', 14 + dmg * 4);
+		s.impacts.push({ x: px, y: py + CELL / 2, dmg: dmg, stop: s.playerStop > 0, life: 750, max: 750 });
+		s.afterimages.push({ x: s.dio.x, y: s.dio.y, life: 400, max: 400, hit: true });
+		s.ghostDelay = 450;
+		s.flash = { color: 'rgba(255,255,255,0.18)', life: 90, max: 90 };
 		s.shake = 3 + dmg * 1.5;
 		sfx(dmg >= 3 ? 'bighit' : 'hit');
 		portraitHit();
@@ -745,7 +802,7 @@
 	}
 
 	function beginDioFreeze() {
-		var ms = s.cfg.dioStopMs * (1 + 0.15 * (s.round - 1));
+		var ms = s.cfg.dioStopMs * (1 + 0.15 * (s.stage - 1));
 		s.dioStop = { phase: 'freeze', t: ms, max: ms };
 		teleportDio(6);
 		// DIO surrounds you with knives that fly once time moves again.
@@ -765,6 +822,88 @@
 			count -= 1;
 		}
 		s.shake = 6;
+	}
+
+	// ---------------------------------------------------------- Road Roller
+	// Once per fight DIO drops a Road Roller. Most of the board is marked red for
+	// three seconds; only a two-column lane is safe. Your time stop can't block it.
+
+	function startRoller() {
+		s.rollerAt = 0;
+		var safe = rand(COLS - ROLLER_SAFE_LANES + 1);
+		s.roller = { phase: 'warn', t: ROLLER_WARN_MS, max: ROLLER_WARN_MS, safe: safe, beat: 4, cracks: [] };
+		setTaunt(pick(TAUNTS.roller));
+		sfx('rumble');
+		s.shake = 6;
+	}
+
+	function rollerZone(x) {
+		return x < s.roller.safe || x >= s.roller.safe + ROLLER_SAFE_LANES;
+	}
+
+	function updateRoller(dt) {
+		var r = s.roller;
+		r.t -= dt;
+		if (r.phase === 'warn') {
+			var beat = Math.ceil(r.t / 1000);
+			if (beat < r.beat && beat > 0) { r.beat = beat; sfx('warn'); }
+			if (r.t <= 0) { r.phase = 'drop'; r.t = ROLLER_DROP_MS; r.max = ROLLER_DROP_MS; }
+		} else if (r.phase === 'drop') {
+			if (r.t <= 0) {
+				r.phase = 'crash';
+				r.t = ROLLER_CRASH_MS;
+				r.max = ROLLER_CRASH_MS;
+				rollerImpact();
+			}
+		} else if (r.t <= 0) {
+			s.roller = null;
+		}
+	}
+
+	function rollerImpact() {
+		var r = s.roller;
+		sfx('crush');
+		s.shake = 18;
+		s.flash = { color: 'rgba(255,255,255,0.5)', life: 180, max: 180 };
+		for (var c = 0; c < 26; c++) { // cracks in the crushed ground
+			var x = rand(COLS), y = rand(ROWS);
+			if (!rollerZone(x)) continue;
+			r.cracks.push({ x: x * CELL + rand(CELL), y: y * CELL + rand(CELL), a: Math.random() * Math.PI * 2, len: 10 + rand(26) });
+		}
+		if (s.power && rollerZone(s.power.x)) s.power = null;
+
+		var hit = -1;
+		for (var i = 0; i < s.snake.length; i++) {
+			if (rollerZone(s.snake[i].x)) { hit = i; break; }
+		}
+		var h = head();
+		var hx = h.x * CELL + CELL / 2, hy = h.y * CELL;
+		if (hit === 0) {
+			// Unblockable: it even ends your time stop.
+			if (s.playerStop > 0) {
+				s.playerStop = 0;
+				floatText(W / 2, H / 2 + 34, 'Your time stop can\'t block it!', '#e0c8ff', 15, 1300);
+			}
+			s.timeLeft -= s.cfg.rollerPenalty * 1000;
+			var keep = Math.max(2, Math.floor(s.snake.length / 2));
+			s.snake.length = keep;
+			s.grow = 0;
+			s.grace = 600;
+			burst(h.x, h.y, '#ffd400', 30);
+			floatText(hx, hy, 'CRUSHED! -' + s.cfg.rollerPenalty + 's', '#ff5050', 22, 1300);
+			setTaunt(pick(TAUNTS.rollerHit));
+		} else if (hit > 0) {
+			var lost = s.snake.length - hit;
+			s.snake.length = Math.max(hit, 2);
+			s.grow = 0;
+			floatText(hx, hy, 'Tail crushed! -' + lost, '#ff9f40', 18, 1100);
+			setTaunt(pick(TAUNTS.rollerHit));
+		} else {
+			s.score += 50;
+			sfx('dodged');
+			floatText(hx, hy, 'DODGED! +50', '#4dff88', 20, 1200);
+			setTaunt(pick(TAUNTS.rollerMiss));
+		}
 	}
 
 	// ------------------------------------------------------------ power-up
@@ -834,6 +973,12 @@
 			s.flash.life -= dt;
 			if (s.flash.life <= 0) s.flash = null;
 		}
+		for (i = s.impacts.length - 1; i >= 0; i--) {
+			s.impacts[i].life -= dt;
+			if (s.impacts[i].life <= 0) s.impacts.splice(i, 1);
+		}
+		if (s.ghostDelay > 0) s.ghostDelay -= dt;
+		else if (s.dioHpGhost > s.dioHp) s.dioHpGhost = Math.max(s.dioHp, s.dioHpGhost - dt * s.dioMaxHp * 0.0008);
 		s.shake = Math.max(0, s.shake - dt * 0.03);
 	}
 
@@ -870,13 +1015,17 @@
 			drawPower(now);
 			drawAfterimages();
 			drawDio(now);
+			drawRollerZone(now);
 			drawSnake(now);
+			drawRoller();
 			drawKnives();
 		}
 		drawParticles();
+		drawImpacts();
 		ctx.restore();
 
 		drawTimeStopOverlays(now);
+		drawRollerText(now);
 		drawFloaters();
 		if (s.flash) {
 			ctx.globalAlpha = s.flash.life / s.flash.max;
@@ -937,7 +1086,16 @@
 	function drawAfterimages() {
 		for (var i = 0; i < s.afterimages.length; i++) {
 			var a = s.afterimages[i];
-			drawDioSprite(a.x, a.y, 0.5 * a.life / a.max);
+			if (a.hit) { // DIO flashes red where you struck him
+				var k = a.life / a.max;
+				drawDioSprite(a.x, a.y, k);
+				ctx.globalAlpha = k * 0.75;
+				ctx.fillStyle = Math.floor(a.life / 60) % 2 ? '#ff2020' : '#ffffff';
+				ctx.fillRect(a.x * CELL - 2, a.y * CELL - 2, CELL + 4, CELL + 4);
+				ctx.globalAlpha = 1;
+			} else {
+				drawDioSprite(a.x, a.y, 0.5 * a.life / a.max);
+			}
 		}
 	}
 
@@ -952,34 +1110,279 @@
 		ctx.shadowBlur = 10;
 		drawDioSprite(s.dio.x, s.dio.y, 1);
 		ctx.restore();
+		drawDioHpBar();
 	}
 
+	// Small health bar floating over DIO, with the chunk just lost shown in white.
+	function drawDioHpBar() {
+		var w = 28, hgt = 5;
+		var x = s.dio.x * CELL + CELL / 2 - w / 2;
+		var y = s.dio.y < 1 ? s.dio.y * CELL + CELL + 4 : s.dio.y * CELL - 9;
+		var pct = s.dioHp / s.dioMaxHp, ghost = s.dioHpGhost / s.dioMaxHp;
+		ctx.fillStyle = '#000';
+		ctx.fillRect(x - 1, y - 1, w + 2, hgt + 2);
+		ctx.fillStyle = '#400';
+		ctx.fillRect(x, y, w, hgt);
+		ctx.fillStyle = '#fff';
+		ctx.fillRect(x, y, w * ghost, hgt);
+		ctx.fillStyle = pct <= 0.35 ? '#ff3b3b' : pct <= 0.65 ? '#ff8a1f' : '#ffd400';
+		ctx.fillRect(x, y, w * pct, hgt);
+	}
+
+	// Comic-style "ORA!" impact star, bigger for harder hits.
+	function drawImpacts() {
+		for (var i = 0; i < s.impacts.length; i++) {
+			var im = s.impacts[i];
+			var prog = 1 - im.life / im.max;
+			var scale = prog < 0.15 ? prog / 0.15 : 1 + (prog - 0.15) * 0.15;
+			var alpha = prog < 0.6 ? 1 : 1 - (prog - 0.6) / 0.4;
+			var outer = (16 + im.dmg * 4) * scale, inner = outer * 0.6;
+			var spikes = 12;
+			ctx.save();
+			ctx.globalAlpha = alpha;
+			ctx.translate(im.x, im.y);
+			ctx.rotate(im.dmg * 0.4);
+			ctx.beginPath();
+			for (var k = 0; k < spikes * 2; k++) {
+				var r = k % 2 ? inner : outer;
+				var a = (k / (spikes * 2)) * Math.PI * 2;
+				ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+			}
+			ctx.closePath();
+			ctx.fillStyle = im.stop ? '#e0c8ff' : '#ffd400';
+			ctx.fill();
+			ctx.lineWidth = 2.5;
+			ctx.strokeStyle = im.stop ? '#8a2be2' : '#e01010';
+			ctx.stroke();
+			ctx.rotate(-im.dmg * 0.4);
+			var word = im.dmg >= 5 ? 'ORAAAA!' : im.dmg >= 3 ? 'ORA ORA!' : 'ORA!';
+			ctx.font = 'bold italic ' + Math.round((11 + im.dmg) * Math.min(scale, 1.1)) + 'px "Trebuchet MS", sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = '#fff';
+			ctx.strokeText(word, 0, 1);
+			ctx.fillStyle = im.stop ? '#4b0082' : '#b00000';
+			ctx.fillText(word, 0, 1);
+			ctx.restore();
+		}
+	}
+
+	// Jotaro: coat-coloured body with gold buttons, his face as the head.
+	// In your own time stop the body glows Star Platinum purple.
 	function drawSnake(now) {
 		if (s.grace > 0 && Math.floor(now / 90) % 2 === 0) return;
 		var n = s.snake.length;
 		var stopped = s.playerStop > 0;
-		for (var i = n - 1; i >= 0; i--) {
+		for (var i = n - 1; i >= 1; i--) {
 			var seg = s.snake[i];
 			var t = n > 1 ? i / (n - 1) : 0;
-			var light = Math.round(55 - t * 25);
-			ctx.fillStyle = stopped ? 'hsl(275, 90%, ' + (light + 10) + '%)' : 'hsl(130, 70%, ' + light + '%)';
-			var pad = i === 0 ? 1 : 2;
-			roundRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 5);
+			var px = seg.x * CELL, py = seg.y * CELL;
+			if (stopped) {
+				ctx.fillStyle = 'hsl(275, 85%, ' + Math.round(62 - t * 22) + '%)';
+				ctx.shadowColor = '#c77dff';
+				ctx.shadowBlur = 8;
+			} else {
+				ctx.fillStyle = 'hsl(205, 50%, ' + Math.round(40 - t * 14) + '%)';
+				ctx.shadowBlur = 0;
+			}
+			roundRect(px + 2, py + 2, CELL - 4, CELL - 4, 5);
+			ctx.fill();
+			ctx.shadowBlur = 0;
+			ctx.strokeStyle = stopped ? '#e9d5ff' : '#7fb0cf';
+			ctx.lineWidth = 1;
+			ctx.stroke();
+			if (i % 2 === 1) { // gold coat button
+				ctx.fillStyle = stopped ? '#fff1a8' : '#d4a017';
+				ctx.beginPath();
+				ctx.arc(px + CELL / 2, py + CELL / 2, 2.6, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		drawJotaroHead(s.snake[0], stopped);
+	}
+
+	function drawJotaroHead(h, stopped) {
+		var d = DIRS[s.dir];
+		var size = CELL + 10;
+		var cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
+		var x = cx - size / 2, y = cy - size / 2;
+		// A gold pointer on the side he is moving toward.
+		ctx.fillStyle = stopped ? '#c77dff' : '#ffd400';
+		ctx.beginPath();
+		var tip = size / 2 + 6, base = size / 2 + 1;
+		ctx.moveTo(cx + d.x * tip, cy + d.y * tip);
+		ctx.lineTo(cx + d.x * base - d.y * 5, cy + d.y * base - d.x * 5);
+		ctx.lineTo(cx + d.x * base + d.y * 5, cy + d.y * base + d.x * 5);
+		ctx.closePath();
+		ctx.fill();
+
+		ctx.save();
+		ctx.shadowColor = stopped ? '#c77dff' : '#000';
+		ctx.shadowBlur = stopped ? 12 : 4;
+		roundRect(x, y, size, size, 7);
+		ctx.fillStyle = '#1b2f3d';
+		ctx.fill();
+		ctx.restore();
+		if (jotaroImg.complete && jotaroImg.naturalWidth) {
+			ctx.save();
+			roundRect(x + 1.5, y + 1.5, size - 3, size - 3, 6);
+			ctx.clip();
+			ctx.filter = 'brightness(1.2) contrast(1.1) saturate(1.1)';
+			ctx.drawImage(jotaroImg, JOTARO_FACE.x, JOTARO_FACE.y, JOTARO_FACE.size, JOTARO_FACE.size, x, y, size, size);
+			ctx.filter = 'none';
+			ctx.restore();
+		} else { // art not loaded: a simple cap-and-eyes face
+			ctx.fillStyle = '#0b1720';
+			ctx.fillRect(x + 2, y + 2, size - 4, size / 3);
+			ctx.fillStyle = '#fff';
+			ctx.beginPath();
+			ctx.arc(cx - 4, cy + 2, 2.3, 0, Math.PI * 2);
+			ctx.arc(cx + 4, cy + 2, 2.3, 0, Math.PI * 2);
 			ctx.fill();
 		}
-		// Eyes, plus the original red edge on the side the snake is facing.
-		var h = s.snake[0];
-		var d = DIRS[s.dir];
-		var cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
-		ctx.fillStyle = '#ff2020';
-		if (d.x) ctx.fillRect(cx + d.x * (CELL / 2 - 2) - 1, h.y * CELL + 2, 3, CELL - 4);
-		else ctx.fillRect(h.x * CELL + 2, cy + d.y * (CELL / 2 - 2) - 1, CELL - 4, 3);
-		ctx.fillStyle = '#fff';
-		var ex = d.y ? 4 : 0, ey = d.x ? 4 : 0;
-		ctx.beginPath();
-		ctx.arc(cx + d.x * 3 - ex, cy + d.y * 3 - ey, 2.3, 0, Math.PI * 2);
-		ctx.arc(cx + d.x * 3 + ex, cy + d.y * 3 + ey, 2.3, 0, Math.PI * 2);
-		ctx.fill();
+		roundRect(x + 0.75, y + 0.75, size - 1.5, size - 1.5, 7);
+		ctx.strokeStyle = stopped ? '#c77dff' : '#d4a017';
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+	}
+
+	function drawRollerZone(now) {
+		var r = s.roller;
+		if (!r) return;
+		var x0 = r.safe * CELL, sw = ROLLER_SAFE_LANES * CELL;
+		if (r.phase === 'crash') {
+			var k = Math.min(1, r.t / (r.max * 0.5));
+			ctx.globalAlpha = k;
+			ctx.fillStyle = 'rgba(40,40,46,0.85)';
+			ctx.fillRect(0, 0, x0, H);
+			ctx.fillRect(x0 + sw, 0, W - x0 - sw, H);
+			ctx.strokeStyle = '#000';
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			for (var i = 0; i < r.cracks.length; i++) {
+				var c = r.cracks[i];
+				ctx.moveTo(c.x, c.y);
+				ctx.lineTo(c.x + Math.cos(c.a) * c.len, c.y + Math.sin(c.a) * c.len);
+				ctx.lineTo(c.x + Math.cos(c.a + 0.6) * c.len * 1.4, c.y + Math.sin(c.a + 0.6) * c.len * 1.4);
+			}
+			ctx.stroke();
+			ctx.globalAlpha = 1;
+			return;
+		}
+		var urgency = r.phase === 'drop' ? 1 : 1 - r.t / r.max;
+		var blink = 0.5 + 0.5 * Math.sin(now / (120 - urgency * 70));
+		ctx.fillStyle = 'rgba(255,30,30,' + (0.16 + 0.2 * blink * (0.5 + urgency)) + ')';
+		ctx.fillRect(0, 0, x0, H);
+		ctx.fillRect(x0 + sw, 0, W - x0 - sw, H);
+		// The safe lane
+		ctx.fillStyle = 'rgba(77,255,136,0.12)';
+		ctx.fillRect(x0, 0, sw, H);
+		ctx.strokeStyle = '#4dff88';
+		ctx.lineWidth = 2;
+		ctx.setLineDash([6, 6]);
+		ctx.strokeRect(x0 + 1, 1, sw - 2, H - 2);
+		ctx.setLineDash([]);
+		ctx.fillStyle = '#4dff88';
+		ctx.font = 'bold 11px sans-serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		for (var y = 3; y < ROWS; y += 6) ctx.fillText('SAFE', x0 + sw / 2, y * CELL);
+	}
+
+	// The roller lands in the middle of the bigger red side.
+	function rollerCenterX() {
+		var r = s.roller;
+		var left = r.safe, right = COLS - r.safe - ROLLER_SAFE_LANES;
+		return left >= right ? left * CELL / 2 : (r.safe + ROLLER_SAFE_LANES) * CELL + right * CELL / 2;
+	}
+
+	function drawRoller() {
+		var r = s.roller;
+		if (!r || r.phase === 'warn') return;
+		var scale, alpha = 1;
+		if (r.phase === 'drop') scale = 1 + 1.8 * (r.t / r.max);
+		else { scale = 1; alpha = Math.min(1, r.t / (r.max * 0.4)); }
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.translate(rollerCenterX(), H / 2);
+		ctx.scale(scale, scale);
+		ctx.rotate(-0.12);
+		drawRoadRollerShape();
+		ctx.restore();
+	}
+
+	function drawRoadRollerShape() {
+		ctx.lineWidth = 3;
+		ctx.strokeStyle = '#1a1a1a';
+		// Body
+		ctx.fillStyle = '#f2c200';
+		roundRect(-70, -40, 120, 62, 6);
+		ctx.fill(); ctx.stroke();
+		// Cab
+		ctx.fillStyle = '#d9a900';
+		roundRect(-58, -78, 62, 42, 5);
+		ctx.fill(); ctx.stroke();
+		ctx.fillStyle = '#9fd3ff';
+		roundRect(-50, -70, 46, 24, 3);
+		ctx.fill(); ctx.stroke();
+		// Hazard stripe
+		ctx.save();
+		roundRect(-70, 6, 120, 16, 3);
+		ctx.clip();
+		for (var i = -80; i < 60; i += 16) {
+			ctx.fillStyle = (i / 16) % 2 ? '#1a1a1a' : '#f2c200';
+			ctx.beginPath();
+			ctx.moveTo(i, 22); ctx.lineTo(i + 8, 6); ctx.lineTo(i + 16, 6); ctx.lineTo(i + 8, 22);
+			ctx.fill();
+		}
+		ctx.restore();
+		roundRect(-70, 6, 120, 16, 3);
+		ctx.stroke();
+		// Front drum
+		ctx.fillStyle = '#555';
+		roundRect(44, -46, 40, 92, 12);
+		ctx.fill(); ctx.stroke();
+		ctx.strokeStyle = '#777';
+		ctx.lineWidth = 2;
+		for (var j = -34; j <= 34; j += 17) { ctx.beginPath(); ctx.moveTo(48, j); ctx.lineTo(80, j); ctx.stroke(); }
+		// Back wheel
+		ctx.fillStyle = '#222';
+		ctx.beginPath(); ctx.arc(-42, 28, 20, 0, Math.PI * 2); ctx.fill();
+		ctx.fillStyle = '#888';
+		ctx.beginPath(); ctx.arc(-42, 28, 7, 0, Math.PI * 2); ctx.fill();
+		// Label
+		ctx.fillStyle = '#1a1a1a';
+		ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.fillText('ROAD ROLLER', -10, -10);
+	}
+
+	function drawRollerText(now) {
+		var r = s.roller;
+		if (!r || r.phase !== 'warn') return;
+		var wobble = Math.sin(now / 60) * 2;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.lineWidth = 5;
+		ctx.strokeStyle = '#000';
+		ctx.fillStyle = '#ffd400';
+		ctx.font = 'bold italic 34px "Trebuchet MS", sans-serif';
+		ctx.strokeText('ROAD ROLLER DA!', W / 2, 44 + wobble);
+		ctx.fillText('ROAD ROLLER DA!', W / 2, 44 + wobble);
+		ctx.font = 'bold 16px sans-serif';
+		ctx.lineWidth = 3;
+		ctx.strokeText('Get into the green lane!', W / 2, 78);
+		ctx.fillStyle = '#4dff88';
+		ctx.fillText('Get into the green lane!', W / 2, 78);
+		// Countdown under the title, clear of the middle of the board.
+		var n = String(Math.max(1, Math.ceil(r.t / 1000)));
+		ctx.font = 'bold 44px "Trebuchet MS", sans-serif';
+		ctx.lineWidth = 5;
+		ctx.strokeText(n, W / 2, 122);
+		ctx.fillStyle = '#ff3030';
+		ctx.fillText(n, W / 2, 122);
 	}
 
 	function drawKnives() {
@@ -1078,7 +1481,7 @@
 		ctx.textBaseline = 'middle';
 		ctx.fillStyle = '#fff';
 		ctx.font = 'bold 22px "Trebuchet MS", sans-serif';
-		ctx.fillText('Round ' + s.round + ' of ' + ROUNDS, W / 2, H / 2 - 50);
+		ctx.fillText('Defeat DIO in ' + formatTime(FIGHT_MS), W / 2, H / 2 - 50);
 		ctx.fillStyle = '#ffd400';
 		ctx.font = 'bold 64px "Trebuchet MS", sans-serif';
 		ctx.fillText(String(Math.max(1, Math.ceil(s.countdown / 700))), W / 2, H / 2 + 10);
@@ -1095,6 +1498,18 @@
 
 	function setTaunt(text) { els.taunt.textContent = text; }
 
+	function formatTime(ms) {
+		var secs = Math.ceil(Math.max(0, ms) / 1000);
+		var m = Math.floor(secs / 60), sec = secs % 60;
+		return m + ':' + (sec < 10 ? '0' : '') + sec;
+	}
+
+	function popBanner() {
+		els.roundBanner.classList.remove('pop');
+		void els.roundBanner.offsetWidth;
+		els.roundBanner.classList.add('pop');
+	}
+
 	function portraitHit() {
 		var p = els.portrait;
 		p.classList.remove('hit');
@@ -1109,38 +1524,28 @@
 			sub = '';
 		} else if (s.mode === 'victory') {
 			label = 'DIO defeated!';
-			sub = 'Won in round ' + s.round + ' of ' + ROUNDS + ' on ' + s.cfg.label;
+			sub = formatTime(s.timeLeft) + ' to spare on ' + s.cfg.label;
 			cls += ' won';
 		} else if (s.mode === 'defeat') {
-			label = 'DIO wins';
-			sub = 'All ' + ROUNDS + ' rounds used on ' + s.cfg.label;
+			label = 'Time\'s up!';
+			sub = 'DIO survived with ' + s.dioHp + ' HP';
 		} else {
-			label = s.round === ROUNDS ? 'Final round' : 'Round ' + s.round + ' of ' + ROUNDS;
-			if (s.round === ROUNDS) cls += ' final';
+			label = formatTime(s.timeLeft);
+			var finalMinute = s.stage === STAGES;
+			if (finalMinute) cls += ' final';
 			sub = s.mode === 'paused' ? 'Paused' :
-				s.mode === 'roundEnd' ? 'Round ' + s.round + ' over \u2014 get ready for round ' + (s.round + 1) :
-				s.mode === 'countdown' ? 'Get ready\u2026' : s.cfg.label + ' mode';
+				s.mode === 'countdown' ? 'Get ready\u2026' :
+				s.roller && s.roller.phase === 'warn' ? 'ROAD ROLLER incoming!' :
+				finalMinute ? 'Final minute \u2014 DIO is furious!' : s.cfg.label + ' mode';
 		}
-		var pips = '';
-		if (inFight) {
-			for (var i = 1; i <= ROUNDS; i++) {
-				pips += '<i class="' + (i < s.round ? 'done' : i === s.round ? 'now' : '') + '"></i>';
-			}
-		}
-		var key = label + '|' + sub + '|' + pips + '|' + cls;
+		var key = label + '|' + sub + '|' + cls;
 		if (hudCache.banner === key) return;
-		var roundChanged = hudCache.bannerRound !== s.round;
 		hudCache.banner = key;
-		hudCache.bannerRound = s.round;
 		els.bannerLabel.textContent = label;
 		els.bannerSub.textContent = sub;
-		els.bannerPips.innerHTML = pips;
 		els.bannerClock.hidden = !inFight;
-		els.roundBanner.className = cls;
-		if (roundChanged && inFight) { // replay the pop when a new round starts
-			void els.roundBanner.offsetWidth;
-			els.roundBanner.classList.add('pop');
-		}
+		var popping = els.roundBanner.classList.contains('pop');
+		els.roundBanner.className = cls + (popping ? ' pop' : '');
 	}
 
 	// Banner clock: a second hand that ticks once per second, a ring that empties
@@ -1148,14 +1553,15 @@
 	var CLOCK_RING = 2 * Math.PI * 17;
 	function updateClock(inFight) {
 		if (!inFight) return;
-		var total = s.cfg.roundTime * 1000;
+		var total = FIGHT_MS;
 		var left = Math.max(0, Math.min(total, s.timeLeft));
 		var secsLeft = Math.ceil(left / 1000);
 		var elapsed = Math.floor((total - left) / 1000);
 		var state = s.playerStop > 0 ? 'you' : (s.dioStop && s.dioStop.phase === 'freeze') ? 'dio' :
+			(s.roller && s.roller.phase === 'warn') ? 'urgent' :
 			(secsLeft <= 10 && s.mode === 'playing') ? 'urgent' : '';
-		var label = state === 'you' ? secsLeft + 's \u2014 time stopped' :
-			state === 'dio' ? secsLeft + 's \u2014 ZA WARUDO' : secsLeft + 's left';
+		var label = state === 'you' ? 'time stopped' :
+			state === 'dio' ? 'ZA WARUDO' : s.roller && s.roller.phase === 'warn' ? 'ROAD ROLLER' : 'left';
 		var key = elapsed + '|' + state + '|' + label + '|' + Math.round(left / 250);
 		if (hudCache.clock === key) return;
 		var prev = hudCache.clockElapsed;
@@ -1175,19 +1581,20 @@
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
 		var w = Math.round(pct * 100) + '%';
 		if (hudCache.hpw !== w) { hudCache.hpw = w; els.hpFill.style.width = w; els.miniHpFill.style.width = w; }
+		var gw = (inFight ? Math.round(s.dioHpGhost / s.dioMaxHp * 1000) / 10 : 100) + '%';
+		if (hudCache.hpg !== gw) { hudCache.hpg = gw; els.hpGhost.style.width = gw; els.miniHpGhost.style.width = gw; }
 		var cls = 'hp-fill' + (pct <= 0.35 ? ' low' : pct <= 0.65 ? ' mid' : '');
 		if (hudCache.hpc !== cls) { hudCache.hpc = cls; els.hpFill.className = cls; els.miniHpFill.className = cls; }
 		els.portrait.classList.toggle('low', inFight && pct <= 0.35);
 		setText(els.hpText, 'hp', inFight ? s.dioHp + ' / ' + s.dioMaxHp + ' HP' : 'Full health');
-		setText(els.round, 'round', inFight ? s.round + ' / ' + ROUNDS : '–');
+		setText(els.round, 'round', inFight ? String(s.hits) : '–');
 		updateBanner(inFight);
 		updateClock(inFight);
 		var secs = inFight ? Math.ceil(Math.max(0, s.timeLeft) / 1000) : 0;
-		setText(els.timer, 'timer', inFight ? String(secs) : '–');
+		setText(els.timer, 'timer', inFight ? formatTime(s.timeLeft) : '–');
 		els.timer.classList.toggle('urgent', inFight && secs <= 10);
-		setText(els.miniTimer, 'mtimer', inFight ? secs + 's' : '–');
+		setText(els.miniTimer, 'mtimer', inFight ? formatTime(s.timeLeft) : '–');
 		els.miniTimer.classList.toggle('urgent', inFight && secs <= 10);
-		setText(els.miniRound, 'mround', inFight ? 'R' + s.round + '/' + ROUNDS : '');
 		setText(els.score, 'score', String(s.score));
 		var diff = inFight ? s.diff : selectedDiff;
 		setText(els.hiscore, 'hi', String(hiscores[diff]));
@@ -1197,6 +1604,7 @@
 		var status = '';
 		if (s.playerStop > 0) status += '<span class="tag you">Your time stop</span>';
 		if (s.dioStop) status += '<span class="tag dio">ZA WARUDO</span>';
+		if (s.roller && s.roller.phase === 'warn') status += '<span class="tag dio">ROAD ROLLER</span>';
 		if (hudCache.status !== status) { hudCache.status = status; els.status.innerHTML = status; }
 
 		var border = s.dioStop && s.dioStop.phase === 'freeze' ? '#ffd400' : s.playerStop > 0 ? '#8a2be2' : s.borderColor;
@@ -1258,14 +1666,14 @@
 	function onOverlayClick(e) {
 		var btn = e.target.closest('[data-action]');
 		if (!btn) {
-			if (s.mode === 'roundEnd' || s.mode === 'paused') primaryAction();
+			if (s.mode === 'paused') primaryAction();
 			return;
 		}
 		switch (btn.getAttribute('data-action')) {
 			case 'diff': selectDifficulty(btn.getAttribute('data-diff')); break;
 			case 'start': newFight(selectedDiff); break;
-			case 'next': startRound(); break;
 			case 'retry': newFight(s.diff); break;
+			case 'nextdiff': newFight(nextDifficulty(s.diff)); break;
 			case 'menu': selectedDiff = s.diff; showMenu(); break;
 			case 'resume': togglePause(); break;
 			case 'video': openVideo(); break;
@@ -1378,8 +1786,8 @@
 		ctx = canvas.getContext('2d');
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
-			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'videoModal', 'videoSlot',
-			'miniHpFill', 'miniTimer', 'miniRound', 'roundBanner', 'bannerLabel', 'bannerPips', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
+			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText', 'videoModal', 'videoSlot',
+			'miniHpFill', 'miniTimer', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
 		els.portrait = document.getElementById('dioPortrait');
@@ -1392,7 +1800,25 @@
 		bindTouch();
 
 		els.sfxToggle.addEventListener('change', function () { sfxOn = els.sfxToggle.checked; });
-		els.musicToggle.addEventListener('change', updateMusic);
+		// Music is on by default, but browsers only allow sound after the visitor
+		// interacts with the page, so it starts on the first click, tap or key.
+		els.musicToggle.checked = loadMusicPref();
+		setMusicVolume(loadVolumePref());
+		els.musicVolume.addEventListener('input', function () { setMusicVolume(musicVolume()); });
+		els.musicToggle.addEventListener('change', function () {
+			saveMusicPref(els.musicToggle.checked);
+			updateMusic();
+		});
+		if (els.musicToggle.checked) {
+			setMusicStatus('Music starts when you start playing.');
+			var startMusic = function () {
+				document.removeEventListener('pointerdown', startMusic, true);
+				document.removeEventListener('keydown', startMusic, true);
+				if (els.musicToggle.checked) updateMusic();
+			};
+			document.addEventListener('pointerdown', startMusic, true);
+			document.addEventListener('keydown', startMusic, true);
+		}
 		els.musicStyle.addEventListener('change', updateMusic);
 		document.getElementById('closeVideo').addEventListener('click', closeVideo);
 		els.videoModal.addEventListener('click', function (e) { if (e.target === els.videoModal) closeVideo(); });

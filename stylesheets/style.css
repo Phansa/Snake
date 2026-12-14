@@ -1,11 +1,25 @@
 * { box-sizing: border-box; }
 
+html { background: #0b0b16; }
+
 body {
 	margin: 0;
 	min-height: 100vh;
-	background: radial-gradient(circle at 30% 0%, #2a1a4a, #0b0b16 60%);
 	color: #eee;
 	font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+/* Full-page background art with a dark fade so the game stays readable.
+   A fixed layer (rather than background-attachment: fixed) also works on phones. */
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(rgba(14, 8, 30, 0.62), rgba(11, 8, 22, 0.8)),
+		url("https://i.ytimg.com/vi/qjwlV0sZNc4/maxresdefault.jpg") center / cover no-repeat,
+		radial-gradient(circle at 30% 0%, #2a1a4a, #0b0b16 60%);
 }
 
 .title { text-align: center; padding: 16px 12px 4px; }
@@ -78,6 +92,8 @@ body {
 .btn.primary { background: #ffd400; border-color: #ffd400; color: #1b1000; }
 .btn.primary:hover, .btn.primary:focus-visible { background: #ffe45c; }
 .btn.selected { background: #8a2be2; }
+.btn.next { background: #8a2be2; border-color: #c77dff; }
+.btn.next:hover, .btn.next:focus-visible { background: #a045ff; }
 
 .diff-desc { min-height: 2.6em; font-size: 0.9rem; color: #ccc; max-width: 300px; }
 
@@ -116,13 +132,18 @@ body {
 	border: 2px solid #000;
 	border-radius: 4px;
 	overflow: hidden;
+	position: relative;
 }
-.hp-fill {
+.hp-fill, .hp-ghost {
+	position: absolute;
+	top: 0;
+	left: 0;
 	height: 100%;
 	width: 100%;
-	background: linear-gradient(#ffe45c, #ffb300);
-	transition: width 0.25s;
 }
+.hp-fill { background: linear-gradient(#ffe45c, #ffb300); transition: width 0.12s; }
+/* The chunk just knocked off: flashes white, then drains away */
+.hp-ghost { background: #fff; box-shadow: 0 0 6px #fff; }
 .hp-fill.mid { background: linear-gradient(#ffa64d, #ff6a00); }
 .hp-fill.low { background: linear-gradient(#ff5c5c, #c40000); }
 .hp-text { font-size: 0.85rem; color: #ccc; }
@@ -158,13 +179,22 @@ body {
 .settings {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px 14px;
+	gap: 8px 16px;
 	align-items: center;
-	border-top: 1px solid #3b2a6b;
-	padding-top: 10px;
-	margin-top: 6px;
+	justify-content: center;
+	margin-top: 10px;
+	padding: 10px 14px;
+	border-radius: 8px;
+	background: rgba(20, 14, 40, 0.8);
+	border: 2px solid #3b2a6b;
+	text-align: center;
 }
-.settings select { font: inherit; background: #1d1238; color: #fff; border: 1px solid #8a2be2; border-radius: 4px; }
+.settings label { cursor: pointer; font-weight: bold; }
+.settings input[type="checkbox"] { accent-color: #8a2be2; width: 16px; height: 16px; vertical-align: -2px; }
+.settings select { font: inherit; background: #1d1238; color: #fff; border: 1px solid #8a2be2; border-radius: 4px; padding: 2px 4px; }
+.volume { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+.volume input[type="range"] { width: 140px; accent-color: #ffd400; cursor: pointer; }
+.volume output { min-width: 2.6em; text-align: left; color: #ffd400; }
 .settings .hint { width: 100%; margin: 0; font-size: 0.75rem; color: #888; }
 
 .help { border-top: 1px solid #3b2a6b; margin-top: 10px; }
@@ -187,6 +217,7 @@ body {
 	text-align: center;
 }
 .banner-label {
+	font-variant-numeric: tabular-nums;
 	font-size: 1.6rem;
 	font-weight: bold;
 	font-style: italic;
@@ -219,7 +250,6 @@ body {
 /* Ticking clock inside the round banner */
 .banner-clock {
 	--clock: #40e0d0;
-	width: 100%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -238,7 +268,7 @@ body {
 .clock-ticks line { stroke: #777; stroke-width: 1.5; }
 .clock-hand { stroke: var(--clock); stroke-width: 2.2; stroke-linecap: round; transition: stroke 0.3s; }
 .clock-pin { fill: var(--clock); }
-.clock-text { font-size: 1.15rem; font-weight: bold; color: var(--clock); min-width: 4em; text-align: left; }
+.clock-text { font-size: 1rem; font-weight: bold; color: var(--clock); text-transform: uppercase; letter-spacing: 1px; }
 .banner-clock.clock-urgent { --clock: #ff4040; }
 .banner-clock.clock-urgent .clock-svg { animation: clock-throb 1s infinite; }
 .banner-clock.clock-you { --clock: #c77dff; }
