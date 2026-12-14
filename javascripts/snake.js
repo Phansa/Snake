@@ -458,7 +458,8 @@
 		if (!announce) return;
 		sfx('stage');
 		s.shake = 8;
-		floatText(W / 2, H / 2 - 20, n === STAGES ? 'FINAL MINUTE!' : 'DIO gets serious!', '#ff5050', 26, 1400);
+		var text = n < STAGES ? 'DIO gets serious!' : s.timeLeft <= STAGE_MS ? 'FINAL MINUTE!' : 'DIO is furious!';
+		floatText(W / 2, H / 2 - 20, text, '#ff5050', 26, 1400);
 		setTaunt(pick(TAUNTS.stage));
 		popBanner();
 	}
@@ -615,7 +616,12 @@
 				return;
 			}
 		}
+		// DIO escalates each minute, or sooner if you're beating him fast:
+		// phase 2 at 66% health, phase 3 at 33%.
 		var stage = Math.min(STAGES, 1 + Math.floor(fightElapsed() / STAGE_MS));
+		var hpFrac = s.dioHp / s.dioMaxHp;
+		if (hpFrac <= 1 / 3) stage = STAGES;
+		else if (hpFrac <= 2 / 3) stage = Math.max(stage, 2);
 		if (stage > s.stage) applyStage(stage, true);
 
 		// The Road Roller can't be stopped, not even by your own time stop.
@@ -1824,7 +1830,7 @@
 			sub = s.mode === 'paused' ? 'Paused' :
 				s.mode === 'countdown' ? 'Get ready\u2026' :
 				s.roller && s.roller.phase === 'warn' ? 'ROAD ROLLER incoming!' :
-				finalMinute ? 'Final minute \u2014 DIO is furious!' : s.cfg.label + ' mode';
+				finalMinute ? (s.timeLeft <= STAGE_MS ? 'Final minute \u2014 DIO is furious!' : 'DIO is furious!') : s.cfg.label + ' mode';
 		}
 		var key = label + '|' + sub + '|' + cls;
 		if (hudCache.banner === key) return;
