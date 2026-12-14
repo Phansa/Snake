@@ -23,7 +23,7 @@ No build step: open `index.html` in a browser, or serve the folder with any stat
 
 ## Tests
 
-Integration tests load the real page in headless Chromium with Playwright and check the game rules: combos, crashes, Road Rollers, the star power-up, phases, knife scaling, win and lose screens, pause, the intro and the phone d-pad.
+Integration tests load the real page in headless Chromium with Playwright and check the game rules: combos, crashes, Road Rollers, the star power-up, phases, knife scaling, win and lose screens, pause, the intro and the phone d-pad. GitHub Actions runs them on every push and pull request.
 
 ```bash
 npm install
