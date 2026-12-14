@@ -21,6 +21,16 @@ A snake fight against DIO. Website can be found at https://phansa.github.io/Snak
 
 No build step: open `index.html` in a browser, or serve the folder with any static server.
 
+## Tests
+
+Integration tests load the real page in headless Chromium with Playwright and check the game rules: combos, crashes, Road Rollers, the star power-up, phases, knife scaling, win and lose screens, pause, the intro and the phone d-pad.
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
 ## Credits
 
 Dio Source - https://www.dreamwidth.org/userpic/7730464/2240087
