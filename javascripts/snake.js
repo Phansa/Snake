@@ -527,7 +527,7 @@
 			'<button class="btn primary" data-action="video">See how the fight ends</button>' +
 			(next ? '<button class="btn next" data-action="nextdiff">Next: ' + DIFFICULTIES[next].label + ' &rarr;</button>' :
 				'<button class="btn" data-action="menu">Change mode</button>') +
-			'<button class="btn" data-action="retry">Play again</button></div>'
+			'<button class="btn" data-action="retry" data-focus>Play again</button></div>'
 		);
 	}
 
@@ -1917,7 +1917,7 @@
 	function showOverlay(html) {
 		overlay.innerHTML = html;
 		overlay.hidden = false;
-		var first = overlay.querySelector('.btn.primary');
+		var first = overlay.querySelector('[data-focus]') || overlay.querySelector('.btn.primary');
 		if (first && !matchMedia('(hover: none)').matches) first.focus({ preventScroll: true });
 	}
 
@@ -2019,9 +2019,14 @@
 		}
 		switch (e.code) {
 			case 'Space':
+				// Space is always start / play again / resume, never whichever
+				// overlay button happens to have focus (like the ending video).
+				e.preventDefault();
+				primaryAction();
+				break;
 			case 'Enter':
 			case 'NumpadEnter':
-				// Let Enter/Space activate a focused overlay button normally.
+				// Let Enter activate a focused overlay button normally.
 				if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#overlay')) return;
 				e.preventDefault();
 				primaryAction();
