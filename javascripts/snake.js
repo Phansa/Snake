@@ -2041,25 +2041,16 @@
 		ctx.lineWidth = 5;
 		var sw = Math.sin(walk || 0) * 0.6;
 		ctx.beginPath(); // legs
-		ctx.moveTo(0, -40); ctx.lineTo(Math.sin(sw) * 22, 0);
-		ctx.moveTo(0, -40); ctx.lineTo(-Math.sin(sw) * 22, 0);
+		var lx = walk ? Math.sin(sw) * 22 : 12; // standing still: legs apart
+		ctx.moveTo(0, -40); ctx.lineTo(lx, 0);
+		ctx.moveTo(0, -40); ctx.lineTo(-lx, 0);
 		ctx.moveTo(0, -40); ctx.lineTo(0, -82); // body
 		ctx.stroke();
-		if (who === 'jotaro') { // long coat tails
-			ctx.lineWidth = 4;
-			ctx.beginPath();
-			ctx.moveTo(0, -78); ctx.lineTo(-14, -18 + sw * 6);
-			ctx.moveTo(0, -78); ctx.lineTo(14, -18 - sw * 6);
-			ctx.stroke();
-		}
 		ctx.lineWidth = 5;
 		ctx.beginPath(); // arms
 		if (punch) {
 			ctx.moveTo(0, -72); ctx.lineTo(30, -74 + punch);
 			ctx.moveTo(0, -72); ctx.lineTo(28, -66 - punch);
-		} else if (who === 'dio') { // arms crossed / pose
-			ctx.moveTo(0, -72); ctx.lineTo(-18, -56); ctx.lineTo(10, -60);
-			ctx.moveTo(0, -72); ctx.lineTo(20, -86);
 		} else {
 			ctx.moveTo(0, -72); ctx.lineTo(-16, -50 - sw * 8);
 			ctx.moveTo(0, -72); ctx.lineTo(16, -50 + sw * 8);
@@ -2085,6 +2076,27 @@
 			ctx.fillRect(hx - 7 * k, hy - 3 * k, 5 * k, 3 * k);
 			ctx.fillRect(hx + 2 * k, hy - 3 * k, 5 * k, 3 * k);
 		}
+	}
+
+	// A see-through, glowing spirit: a few shimmering copies of a figure,
+	// fading out toward the feet like a ghost.
+	function spiritGhost(x, y, k, who, lt, punch) {
+		var glow = who === 'star' ? '#b07bff' : '#ffd94a';
+		var bob = Math.sin(lt / 260) * 4;
+		ctx.save();
+		ctx.shadowColor = glow;
+		ctx.shadowBlur = 18;
+		for (var e = 2; e >= 0; e--) { // trailing echoes, then the spirit itself
+			ctx.globalAlpha = e ? 0.12 : 0.5 + Math.sin(lt / 90) * 0.08;
+			stickFigure(x - e * 6 * (who === 'star' ? 1 : -1), y + bob - e * 3, k, who, lt / 50, punch);
+		}
+		ctx.restore();
+		// Fade the legs into wisps.
+		var fade = ctx.createLinearGradient(0, y + bob - 60 * k, 0, y + bob + 4);
+		fade.addColorStop(0, 'rgba(18,5,31,0)');
+		fade.addColorStop(1, 'rgba(18,5,31,1)');
+		ctx.fillStyle = fade;
+		ctx.fillRect(x - 40 * k, y + bob - 60 * k, 80 * k, 60 * k + 6);
 	}
 
 	function introSpeedLines(t, color) {
@@ -2370,8 +2382,11 @@
 			ctx.fillStyle = '#12051f';
 			ctx.fillRect(-20, -20, W + 40, H + 40);
 			introSpeedLines(s.introT, 'rgba(255,255,255,0.12)');
-			stickFigure(80, 360, 1.5, 'star', lt / 50, Math.sin(lt / 25) * 14);
-			stickFigure(320, 360, 1.5, 'world', lt / 50, Math.sin(lt / 25 + 1.5) * 14);
+			// Each fighter's guardian spirit looms behind them, ghostly, and throws the punches.
+			spiritGhost(112, 345, 1.55, 'star', lt, Math.sin(lt / 25) * 14);
+			spiritGhost(288, 345, 1.55, 'world', lt, Math.sin(lt / 25 + 1.5) * 14);
+			stickFigure(58, 375, 0.95, 'jotaro', 0, 0);
+			stickFigure(342, 375, 0.95, 'dio', 0, 0);
 			for (var fi = 0; fi < 14; fi++) {
 				var ph = (lt / 90 + fi * 0.37) % 1, fy = 170 + ((fi * 37) % 110);
 				ctx.fillStyle = '#b07bff';
