@@ -383,3 +383,23 @@ body::before {
 	header.title { padding-top: 26px; }
 	.version-badge { top: 6px; right: 8px; }
 }
+
+/* Title screen: see-through round the edges so the snake shows as it slithers past. */
+.overlay.title-screen {
+	inset: 46px;
+	background: rgba(8, 6, 20, 0.78);
+	border-radius: 10px;
+	gap: 12px;
+}
+.overlay .title-name { font-size: 1.6rem; line-height: 1.15; }
+.overlay .btn-start {
+	font-size: 1.6rem;
+	letter-spacing: 3px;
+	padding: 10px 34px;
+	animation: start-pulse 1.4s ease-in-out infinite;
+}
+@keyframes start-pulse {
+	0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(255, 212, 0, 0); }
+	50% { transform: scale(1.06); box-shadow: 0 0 18px rgba(255, 212, 0, 0.6); }
+}
+@media (prefers-reduced-motion: reduce) { .overlay .btn-start { animation: none; } }

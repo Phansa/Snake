@@ -13,7 +13,7 @@ const server = require('./server');
 // the game's own functions.
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'javascripts', 'snake.js'), 'utf8');
 const HOOK = '\twindow.__game = { s: function () { return s; }, step: step, update: update, newFight: newFight,' +
-	' startRoller: startRoller, rollerImpact: rollerImpact, introLength: introLength, FIGHT_MS: FIGHT_MS };\n';
+	' startRoller: startRoller, rollerImpact: rollerImpact, introLength: introLength, showMenu: showMenu, FIGHT_MS: FIGHT_MS };\n';
 const ANCHOR = '\tfunction init() {';
 assert.ok(SOURCE.includes(ANCHOR), 'snake.js no longer has the init() anchor the tests hook into');
 const HOOKED = SOURCE.replace(ANCHOR, HOOK + ANCHOR);
@@ -31,7 +31,7 @@ after(async () => {
 });
 
 // Opens the game with a frozen fake clock, music off and no outside network.
-async function openGame(t, contextOptions) {
+async function openGame(t, contextOptions, opts) {
 	const context = await browser.newContext(contextOptions);
 	t.after(() => context.close());
 	const page = await context.newPage();
@@ -49,6 +49,8 @@ async function openGame(t, contextOptions) {
 	await page.clock.install();
 	await page.goto(site.url);
 	await page.waitForFunction(() => window.__game);
+	// Every load opens on the title screen; most tests start from the mode menu.
+	if (!(opts && opts.title)) await page.evaluate(() => window.__game.showMenu());
 	return { page, errors };
 }
 
@@ -79,6 +81,26 @@ test('page loads with the title, version badge and menu', async (t) => {
 	assert.equal(scriptSrc.split('?v=')[1], badge.slice(1), 'version badge and ?v= cache buster should match');
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'menu');
 	assert.ok(await page.isVisible('#overlay [data-action="start"]'));
+	assert.deepEqual(errors, []);
+});
+
+test('every load opens on the title screen with the snake, and START goes to the menu', async (t) => {
+	const { page, errors } = await openGame(t, undefined, { title: true });
+	const title = await page.evaluate(() => { const s = window.__game.s(); return { mode: s.mode, len: s.snake.length, head: s.snake[0] }; });
+	assert.equal(title.mode, 'title');
+	assert.equal(title.len, 9);
+	assert.ok(await page.isVisible('#overlay [data-action="title-start"]'));
+	assert.equal((await page.textContent('#overlay [data-action="title-start"]')).trim(), 'START');
+	await page.clock.runFor(1000); // the snake slithers along
+	const moved = await page.evaluate(() => window.__game.s().snake[0]);
+	assert.notDeepEqual(moved, title.head);
+	await page.locator('#overlay [data-action="title-start"]').dispatchEvent('click'); // it pulses, so skip the stability wait
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'menu');
+	await page.reload();
+	await page.waitForFunction(() => window.__game);
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'title', 'the title shows again on the next visit');
+	await page.keyboard.press('Space');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'menu', 'Space also goes to the menu');
 	assert.deepEqual(errors, []);
 });
 

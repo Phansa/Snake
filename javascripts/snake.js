@@ -120,7 +120,7 @@
 
 	function freshState() {
 		return {
-			mode: 'menu',          // menu | intro | countdown | playing | paused | victory | defeat
+			mode: 'menu',          // title | menu | intro | countdown | playing | paused | victory | defeat
 			pausedFrom: null,
 			diff: selectedDiff,
 			cfg: DIFFICULTIES[selectedDiff],
@@ -553,6 +553,7 @@
 	function primaryAction() {
 		switch (s.mode) {
 			case 'intro': endIntro(); break;
+			case 'title': showMenu(); break;
 			case 'menu': newFight(selectedDiff); break;
 			case 'victory':
 			case 'defeat': newFight(s.diff); break;
@@ -564,6 +565,7 @@
 
 	function update(dt) {
 		updateEffects(dt);
+		if (s.mode === 'title') { updateTitle(dt); return; }
 		if (s.mode === 'intro') {
 			s.introT += dt;
 			if (s.introT >= introLength()) endIntro();
@@ -1163,7 +1165,8 @@
 		}
 		ctx.stroke();
 
-		if (s.mode !== 'menu') {
+		if (s.mode === 'title') drawSnake(now);
+		else if (s.mode !== 'menu') {
 			drawWarnings(now);
 			drawPower(now);
 			drawStar(now);
@@ -1823,6 +1826,9 @@
 		if (s.mode === 'intro') {
 			label = 'STAND PROUD';
 			sub = 'Click, tap or press Space to skip';
+		} else if (s.mode === 'title') {
+			label = 'Snake\'s Bizarre Adventure';
+			sub = 'Press START';
 		} else if (!inFight) {
 			label = 'Choose a mode';
 			sub = '';
@@ -1893,7 +1899,7 @@
 	}
 
 	function updateHud() {
-		var inFight = s.mode !== 'menu' && s.mode !== 'intro';
+		var inFight = s.mode !== 'menu' && s.mode !== 'intro' && s.mode !== 'title';
 		updateComboMeter(inFight);
 		var pct = inFight ? s.dioHp / s.dioMaxHp : 1;
 		var w = Math.round(pct * 100) + '%';
@@ -1938,6 +1944,7 @@
 	}
 
 	function hideOverlay() {
+		overlay.classList.remove('title-screen');
 		overlay.hidden = true;
 		overlay.innerHTML = '';
 	}
@@ -2227,50 +2234,6 @@
 			});
 			if (lt > 2200) introText('STARDUST CRUSADERS', W / 2, 60, 28, '#fff', { shadow: '#1d4d2a', italic: true, alpha: (lt - 2200) / 500 });
 		} },
-		{ ms: 3400, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo at night
-			var g = ctx.createLinearGradient(0, 0, 0, H);
-			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
-			ctx.fillStyle = g;
-			ctx.fillRect(-20, -20, W + 40, H + 40);
-			for (var b = 0; b < 12; b++) { // city blocks with lit windows
-				var bx = b * 36 - 10, bh = 60 + ((b * 37) % 70);
-				ctx.fillStyle = '#3d2814';
-				ctx.fillRect(bx, H - bh - 40, 32, bh + 40);
-				ctx.fillStyle = 'rgba(255,200,110,0.55)';
-				for (var wy = 0; wy < bh; wy += 14) if ((b + wy) % 3) ctx.fillRect(bx + 6 + (wy % 2) * 12, H - bh - 30 + wy, 4, 5);
-			}
-			ctx.fillStyle = '#3a3a55'; // domed tower
-			ctx.fillRect(170, 200, 70, 200);
-			ctx.fillStyle = '#c9b07a';
-			ctx.fillRect(166, 200, 78, 30);
-			ctx.fillStyle = '#2a2140';
-			ctx.beginPath(); ctx.arc(205, 200, 38, Math.PI, 0); ctx.fill();
-			ctx.strokeStyle = '#2b2b38'; ctx.lineWidth = 2; // radio mast
-			ctx.beginPath();
-			ctx.moveTo(40, 400); ctx.lineTo(60, 250); ctx.lineTo(80, 400);
-			for (var m = 260; m < 400; m += 22) { ctx.moveTo(60 - (m - 250) / 7.5, m); ctx.lineTo(60 + (m - 250) / 7.5, m + 22); ctx.moveTo(60 + (m - 250) / 7.5, m); ctx.lineTo(60 - (m - 250) / 7.5, m + 22); }
-			ctx.stroke();
-			ctx.save(); // the emerald threads stretch out across the city
-			ctx.shadowColor = '#5dff8f'; ctx.shadowBlur = 8;
-			ctx.strokeStyle = 'rgba(110,255,150,0.85)'; ctx.lineWidth = 2;
-			var grow = ease(lt / 1600);
-			for (var i = 0; i < 18; i++) {
-				var y1 = 20 + ((i * 53) % 330), y2 = 30 + ((i * 97 + 40) % 340);
-				var x1 = -10, x2 = W + 10;
-				if (i % 2) { x1 = W + 10; x2 = -10; }
-				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * grow, y1 + (y2 - y1) * grow); ctx.stroke();
-			}
-			ctx.restore();
-			stickFigure(60, 250, 0.75, 'kakyoin', 0, 0); // Kakyoin on the mast, pointing
-			ctx.fillStyle = '#3a1030'; // DIO on the dome, cape flapping
-			ctx.beginPath(); ctx.moveTo(198, 162); ctx.lineTo(190 + Math.sin(now / 150) * 3, 128); ctx.lineTo(214, 128); ctx.fill();
-			stickFigure(205, 162, 0.42, 'dio', 0);
-			ctx.fillStyle = '#d8c9a0'; // Joseph watching in the foreground
-			ctx.beginPath(); ctx.moveTo(330, 420); ctx.lineTo(320, 300); ctx.lineTo(410, 290); ctx.lineTo(420, 420); ctx.fill();
-			crewHead(355, 270, 1.7, 'joseph');
-			introText('HIEROPHANT GREEN', W / 2, 36, 22, '#bfffd0', { shadow: '#0a3a1a', italic: true });
-			if (lt > 1400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
-		} },
 		{ ms: 2600, draw: function (lt, p, now) { // Avdol: Magician's Red and a pink splash
 			ctx.fillStyle = '#2a0a06';
 			ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -2331,6 +2294,86 @@
 			introText('IGGY', W / 2, 40, 30, '#fff', { shadow: '#5a3a1a', italic: true });
 			if (lt > 800) introText('THE FOOL!', W / 2, 370, 26, '#6b4a20', { stroke: '#fff3d0', italic: true });
 		} },
+		{ ms: 3000, draw: function (lt, p, now) { // an old adventurer swings across a canyon on a thorny purple vine
+			var sky = ctx.createLinearGradient(0, 0, 0, H);
+			sky.addColorStop(0, '#ff9a4d');
+			sky.addColorStop(1, '#ffd9a0');
+			ctx.fillStyle = sky;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			ctx.fillStyle = '#8a4b2a'; // canyon walls and the drop between them
+			ctx.fillRect(-20, 300, 110, 120);
+			ctx.fillRect(310, 280, 120, 140);
+			ctx.fillStyle = '#5a2e1a';
+			ctx.fillRect(90, 360, 220, 60);
+			ctx.fillStyle = '#4a2a1a'; // a branch the vine is tied to
+			ctx.fillRect(130, 18, 140, 10);
+			// Pendulum swing from left to right and back.
+			var ax = 200, ay = 26, len = 165;
+			var ang = Math.sin(lt / 480) * 0.75;
+			var hx = ax + Math.sin(ang) * len, hy = ay + Math.cos(ang) * len;
+			ctx.save(); // the vine: purple, with thorns
+			ctx.strokeStyle = '#8e44ad';
+			ctx.shadowColor = '#d39bff';
+			ctx.shadowBlur = 8;
+			ctx.lineWidth = 5;
+			ctx.lineCap = 'round';
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			var segs = 14, sx, sy;
+			for (var v = 1; v <= segs; v++) {
+				var f = v / segs, wob = Math.sin(f * 9 + lt / 90) * 5 * (1 - f);
+				sx = ax + Math.sin(ang) * len * f + Math.cos(ang) * wob;
+				sy = ay + Math.cos(ang) * len * f - Math.sin(ang) * wob;
+				ctx.lineTo(sx, sy);
+			}
+			ctx.stroke();
+			ctx.shadowBlur = 0;
+			ctx.fillStyle = '#6c2f8a';
+			for (var th = 1; th < segs; th++) {
+				var tf = th / segs, tx = ax + Math.sin(ang) * len * tf, ty = ay + Math.cos(ang) * len * tf, side = th % 2 ? 1 : -1;
+				ctx.beginPath();
+				ctx.moveTo(tx, ty);
+				ctx.lineTo(tx + Math.cos(ang) * 9 * side, ty - Math.sin(ang) * 9 * side);
+				ctx.lineTo(tx + Math.sin(ang) * 5, ty + Math.cos(ang) * 5);
+				ctx.fill();
+			}
+			ctx.restore();
+			// The adventurer hangs from the vine by both hands, arms up past his head, legs trailing.
+			ctx.save();
+			ctx.translate(hx, hy);
+			ctx.rotate(-ang * 0.6);
+			ctx.fillStyle = '#e8d2b0'; // head, between the raised arms
+			ctx.beginPath(); ctx.arc(0, 24, 10, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#e9e9e9'; // grey beard
+			ctx.beginPath(); ctx.arc(0, 29, 6, 0, Math.PI); ctx.fill();
+			ctx.fillStyle = '#222'; // eyes
+			ctx.fillRect(-5, 21, 3, 3); ctx.fillRect(2, 21, 3, 3);
+			ctx.fillStyle = '#6b4a2a'; // wide explorer's hat
+			ctx.fillRect(-15, 12, 30, 4);
+			ctx.fillRect(-8, 5, 16, 8);
+			ctx.strokeStyle = '#3b3b3b';
+			ctx.lineWidth = 5;
+			ctx.lineCap = 'round';
+			ctx.beginPath();
+			ctx.moveTo(-2, 0); ctx.lineTo(-13, 36); // two arms up to the vine
+			ctx.moveTo(2, 0); ctx.lineTo(13, 36);
+			ctx.moveTo(-13, 36); ctx.lineTo(0, 38); ctx.lineTo(13, 36); // shoulders
+			ctx.moveTo(0, 38); ctx.lineTo(0, 72); // body
+			var kick = Math.sin(lt / 120) * 10;
+			ctx.moveTo(0, 72); ctx.lineTo(-10 - kick, 102); // two legs
+			ctx.moveTo(0, 72); ctx.lineTo(10 - kick, 102);
+			ctx.stroke();
+			ctx.restore();
+			for (var w = 0; w < 6; w++) { // whoosh lines behind the swing
+				ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 - w * 0.07) + ')';
+				ctx.lineWidth = 2;
+				ctx.beginPath();
+				ctx.moveTo(hx - Math.cos(ang) * (20 + w * 10) * Math.sign(Math.cos(lt / 480)), hy + 30 + w * 6);
+				ctx.lineTo(hx - Math.cos(ang) * (44 + w * 10) * Math.sign(Math.cos(lt / 480)), hy + 30 + w * 6);
+				ctx.stroke();
+			}
+			introText('HOLD ON TIGHT!', W / 2, 390, 26, '#5a1f78', { stroke: '#fff0d6', italic: true });
+		} },
 		{ ms: 3200, draw: function (lt, p, now) { // Polnareff vs Hol Horse
 			ctx.fillStyle = '#f3e3c3';
 			ctx.fillRect(-20, -20, W + 40, H + 40);
@@ -2357,6 +2400,50 @@
 			introText('J.P. POLNAREFF', 300, 360, 18, '#2c3e50', { stroke: '#fff', italic: true });
 			if (lt > 500) introText('EMPEROR!', 100, 60, 24, '#c9a227', { shadow: '#5a3a00', italic: true });
 			if (lt > 1200) introText('SILVER CHARIOT!', 290, 96, 22, '#c9d1d9', { shadow: '#2c3e50', italic: true });
+		} },
+		{ ms: 3400, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo at night
+			var g = ctx.createLinearGradient(0, 0, 0, H);
+			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
+			ctx.fillStyle = g;
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var b = 0; b < 12; b++) { // city blocks with lit windows
+				var bx = b * 36 - 10, bh = 60 + ((b * 37) % 70);
+				ctx.fillStyle = '#3d2814';
+				ctx.fillRect(bx, H - bh - 40, 32, bh + 40);
+				ctx.fillStyle = 'rgba(255,200,110,0.55)';
+				for (var wy = 0; wy < bh; wy += 14) if ((b + wy) % 3) ctx.fillRect(bx + 6 + (wy % 2) * 12, H - bh - 30 + wy, 4, 5);
+			}
+			ctx.fillStyle = '#3a3a55'; // domed tower
+			ctx.fillRect(170, 200, 70, 200);
+			ctx.fillStyle = '#c9b07a';
+			ctx.fillRect(166, 200, 78, 30);
+			ctx.fillStyle = '#2a2140';
+			ctx.beginPath(); ctx.arc(205, 200, 38, Math.PI, 0); ctx.fill();
+			ctx.strokeStyle = '#2b2b38'; ctx.lineWidth = 2; // radio mast
+			ctx.beginPath();
+			ctx.moveTo(40, 400); ctx.lineTo(60, 250); ctx.lineTo(80, 400);
+			for (var m = 260; m < 400; m += 22) { ctx.moveTo(60 - (m - 250) / 7.5, m); ctx.lineTo(60 + (m - 250) / 7.5, m + 22); ctx.moveTo(60 + (m - 250) / 7.5, m); ctx.lineTo(60 - (m - 250) / 7.5, m + 22); }
+			ctx.stroke();
+			ctx.save(); // the emerald threads stretch out across the city
+			ctx.shadowColor = '#5dff8f'; ctx.shadowBlur = 8;
+			ctx.strokeStyle = 'rgba(110,255,150,0.85)'; ctx.lineWidth = 2;
+			var grow = ease(lt / 1600);
+			for (var i = 0; i < 18; i++) {
+				var y1 = 20 + ((i * 53) % 330), y2 = 30 + ((i * 97 + 40) % 340);
+				var x1 = -10, x2 = W + 10;
+				if (i % 2) { x1 = W + 10; x2 = -10; }
+				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * grow, y1 + (y2 - y1) * grow); ctx.stroke();
+			}
+			ctx.restore();
+			stickFigure(60, 250, 0.75, 'kakyoin', 0, 0); // Kakyoin on the mast, pointing
+			ctx.fillStyle = '#3a1030'; // DIO on the dome, cape flapping
+			ctx.beginPath(); ctx.moveTo(198, 162); ctx.lineTo(190 + Math.sin(now / 150) * 3, 128); ctx.lineTo(214, 128); ctx.fill();
+			stickFigure(205, 162, 0.42, 'dio', 0);
+			ctx.fillStyle = '#d8c9a0'; // Joseph watching in the foreground
+			ctx.beginPath(); ctx.moveTo(330, 420); ctx.lineTo(320, 300); ctx.lineTo(410, 290); ctx.lineTo(420, 420); ctx.fill();
+			crewHead(355, 270, 1.7, 'joseph');
+			introText('HIEROPHANT GREEN', W / 2, 36, 22, '#bfffd0', { shadow: '#0a3a1a', italic: true });
+			if (lt > 1400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
 		} },
 		{ ms: 4500, draw: function (lt, p, now) { // DIO waits in Egypt
 			var sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -2461,6 +2548,56 @@
 		ctx.restore();
 	}
 
+	// The title screen on every load: the snake slithers round the board behind a big START.
+	var TITLE_LOOP = (function () { // clockwise round the board, one cell in from the walls
+		var path = [], x, y;
+		for (x = 1; x < COLS - 2; x++) path.push({ x: x, y: 1 });
+		for (y = 1; y < ROWS - 2; y++) path.push({ x: COLS - 2, y: y });
+		for (x = COLS - 2; x > 1; x--) path.push({ x: x, y: ROWS - 2 });
+		for (y = ROWS - 2; y > 1; y--) path.push({ x: 1, y: y });
+		return path;
+	})();
+	var TITLE_SNAKE_LEN = 9;
+	var TITLE_STEP_MS = 110;
+
+	function showTitle() {
+		s = freshState();
+		s.mode = 'title';
+		s.titleStep = 0;
+		s.titleAcc = 0;
+		placeTitleSnake();
+		hudCache = {};
+		setTaunt('So you dare to face me, JoJo?');
+		showOverlay(
+			'<h2 class="title-name">Snake\'s Bizarre Adventure</h2>' +
+			'<p>A snake fight against DIO</p>' +
+			'<button class="btn primary btn-start" data-action="title-start">START</button>' +
+			'<button class="btn" data-action="intro">&#9654; Play intro</button>' +
+			'<p class="small">Press Space or tap START</p>'
+		);
+		overlay.classList.add('title-screen');
+	}
+
+	function placeTitleSnake() {
+		var n = TITLE_LOOP.length;
+		s.snake = [];
+		for (var i = 0; i < TITLE_SNAKE_LEN; i++) {
+			var c = TITLE_LOOP[((s.titleStep - i) % n + n) % n];
+			s.snake.push({ x: c.x, y: c.y });
+		}
+		var h = s.snake[0], nx = s.snake[1];
+		s.dir = h.x > nx.x ? 'right' : h.x < nx.x ? 'left' : h.y > nx.y ? 'down' : 'up';
+	}
+
+	function updateTitle(dt) {
+		s.titleAcc += dt;
+		while (s.titleAcc >= TITLE_STEP_MS) {
+			s.titleAcc -= TITLE_STEP_MS;
+			s.titleStep += 1;
+			placeTitleSnake();
+		}
+	}
+
 	function showMenu() {
 		s = freshState();
 		hudCache = {};
@@ -2469,6 +2606,7 @@
 			return '<button class="btn' + (key === selectedDiff ? ' selected' : '') + '" data-action="diff" data-diff="' + key + '">' +
 				(i + 1) + '. ' + DIFFICULTIES[key].label + '</button>';
 		}).join('');
+		overlay.classList.remove('title-screen');
 		showOverlay(
 			'<h2>Challenge DIO</h2>' +
 			'<p>Choose your mode</p>' +
@@ -2509,6 +2647,7 @@
 		switch (btn.getAttribute('data-action')) {
 			case 'diff': selectDifficulty(btn.getAttribute('data-diff')); break;
 			case 'start': newFight(selectedDiff); break;
+			case 'title-start': showMenu(); break;
 			case 'intro': startIntro(); break;
 			case 'retry': newFight(s.diff); break;
 			case 'nextdiff': newFight(nextDifficulty(s.diff)); break;
@@ -2700,7 +2839,7 @@
 			if (s.mode === 'playing' || s.mode === 'countdown') togglePause();
 		});
 
-		showMenu();
+		showTitle();
 		requestAnimationFrame(loop);
 	}
 
