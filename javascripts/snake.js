@@ -489,12 +489,20 @@
 		defeat();
 	}
 
+	// Losing plays a short gag (he's still a snake), then shows the card.
 	function defeat() {
-		s.mode = 'defeat';
-		var isNew = saveHiscore();
-		var line = pick(TAUNTS.lose);
-		setTaunt(line);
+		s.mode = 'defeatAnim';
+		s.endT = 0;
+		s.endInfo = { isNew: saveHiscore(), line: pick(TAUNTS.lose) };
+		setTaunt(s.endInfo.line);
 		sfx('defeat');
+		hideOverlay();
+	}
+
+	function showDefeatCard() {
+		if (s.mode !== 'defeatAnim') return;
+		s.mode = 'defeat';
+		var isNew = s.endInfo.isNew, line = s.endInfo.line;
 		showOverlay(
 			'<h2>Time\'s up! DIO wins</h2>' +
 			'<p class="dio-quote">&ldquo;' + line + '&rdquo; &mdash; DIO</p>' +
@@ -507,7 +515,6 @@
 	}
 
 	function victory() {
-		s.mode = 'victory';
 		var next = nextDifficulty(s.diff);
 		var bonus = Math.ceil(Math.max(0, s.timeLeft) / 1000) * 5;
 		s.score += bonus;
@@ -520,16 +527,29 @@
 		s.shake = 14;
 		setTaunt(pick(TAUNTS.win));
 		sfx('win');
+		s.mode = 'ending';
+		s.endT = 0;
+		s.endInfo = { next: next, bonus: bonus, isNew: isNew, hits: s.hits, best: s.bestCombo };
+		hideOverlay();
+	}
+
+	// After the ending animation (or a skip): the victory card.
+	function showVictoryCard() {
+		if (s.mode !== 'ending') return;
+		s.mode = 'victory';
+		var next = s.endInfo.next, bonus = s.endInfo.bonus, isNew = s.endInfo.isNew;
 		showOverlay(
 			'<h2>You defeated DIO!</h2>' +
+			'<p class="dio-quote">...and he\'s human again.</p>' +
 			'<p class="big">Beat him with ' + formatTime(s.timeLeft) + ' to spare on ' + s.cfg.label + '.</p>' +
 			'<p>Score: <b>' + s.score + '</b> (includes +' + bonus + ' speed bonus)' +
 			(isNew ? '<br>New ' + s.cfg.label + ' hi-score!' : '') + '</p>' +
+			'<p class="small">Hits: ' + s.endInfo.hits + ' &middot; Best combo: x' + s.endInfo.best + '</p>' +
 			'<div class="btn-row">' +
-			'<button class="btn primary" data-action="video">See how the fight ends</button>' +
+			'<button class="btn primary" data-action="retry" data-focus>Play again</button>' +
 			(next ? '<button class="btn next" data-action="nextdiff">Next: ' + DIFFICULTIES[next].label + ' &rarr;</button>' :
 				'<button class="btn" data-action="menu">Change mode</button>') +
-			'<button class="btn" data-action="retry" data-focus>Play again</button></div>'
+			'<button class="btn" data-action="ending">&#9654; Watch ending</button></div>'
 		);
 	}
 
@@ -554,6 +574,8 @@
 		switch (s.mode) {
 			case 'intro': endIntro(); break;
 			case 'title': showMenu(); break;
+			case 'ending': showVictoryCard(); break;
+			case 'defeatAnim': showDefeatCard(); break;
 			case 'menu': newFight(selectedDiff); break;
 			case 'victory':
 			case 'defeat': newFight(s.diff); break;
@@ -566,6 +588,18 @@
 	function update(dt) {
 		updateEffects(dt);
 		if (s.mode === 'title') { updateTitle(dt); return; }
+		if (s.mode === 'ending') {
+			var before = s.endT;
+			s.endT += dt;
+			endingSounds(before, s.endT);
+			if (s.endT >= ENDING_MS) showVictoryCard();
+			return;
+		}
+		if (s.mode === 'defeatAnim') {
+			s.endT += dt;
+			if (s.endT >= DEFEAT_GAG_MS) showDefeatCard();
+			return;
+		}
 		if (s.mode === 'intro') {
 			s.introT += dt;
 			if (s.introT >= introLength()) endIntro();
@@ -1150,6 +1184,8 @@
 
 	function render(now) {
 		if (s.mode === 'intro') { drawIntro(now); return; }
+		if (s.mode === 'ending') { drawEnding(now); return; }
+		if (s.mode === 'defeatAnim') { drawDefeatGag(now); return; }
 		ctx.save();
 		ctx.clearRect(0, 0, W, H);
 		if (s.shake > 0) ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
@@ -1826,6 +1862,13 @@
 		if (s.mode === 'intro') {
 			label = 'STAND PROUD';
 			sub = 'Click, tap or press Space to skip';
+		} else if (s.mode === 'ending') {
+			label = 'DIO defeated!';
+			sub = 'Click, tap or press Space to skip';
+			cls += ' won';
+		} else if (s.mode === 'defeatAnim') {
+			label = 'Time\'s up!';
+			sub = 'Click, tap or press Space to skip';
 		} else if (s.mode === 'title') {
 			label = 'Snake\'s Bizarre Adventure';
 			sub = 'Press START';
@@ -1967,6 +2010,358 @@
 		[[160, 150], [200, 150], [215, 185], [205, 240], [190, 290], [170, 300], [150, 250], [145, 190]],
 		[[300, 270], [350, 262], [370, 300], [330, 320], [300, 305]]
 	];
+
+	// ------------------------------------------------------------- ending
+	// Winning plays a short ending on the board: the gold spirit's clock shatters,
+	// the snake and its purple spirit finish the fight, DIO falls, then the road
+	// roller rewinds and the snake turns back into the stick figure from the intro.
+	var ENDING_MS = 22000;
+	var DEFEAT_GAG_MS = 3200;
+	var ENDING_SOUNDS = [[300, 'tick'], [900, 'tock'], [1500, 'tick'], [2000, 'zawarudo'], [2100, 'resume'],
+		[4200, 'stage'], [6600, 'hit'], [7000, 'hit'], [7400, 'bighit'], [7800, 'hit'], [8200, 'bighit'], [8800, 'bighit'],
+		[9600, 'crush'], [12000, 'rumble'], [14800, 'finger'], [15600, 'dodged'], [17000, 'spawn'], [19600, 'win']];
+
+	function endingSounds(from, to) {
+		for (var i = 0; i < ENDING_SOUNDS.length; i++) {
+			if (ENDING_SOUNDS[i][0] > from && ENDING_SOUNDS[i][0] <= to) sfx(ENDING_SOUNDS[i][1]);
+		}
+	}
+
+	function replayEnding() {
+		if (s.mode !== 'victory') return;
+		s.mode = 'ending';
+		s.endT = 0;
+		hideOverlay();
+	}
+
+	// The plain stick figure from the intro's squash scene. o: { arms: 'up'|'side'|'thumb'|'pat',
+	// rise: 0..1 (pops upright), wiggle: 0..1 (a leg still wiggles like a tail), wide: wide eyes, crown }.
+	function humanFigure(x, y, k, lt, o) {
+		o = o || {};
+		var rise = o.rise === undefined ? 1 : o.rise;
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.scale(k, k * Math.max(0.05, rise));
+		var body = o.jotaro ? '#1d2b5c' : '#e9e4ff';
+		ctx.strokeStyle = body;
+		ctx.fillStyle = body;
+		ctx.lineWidth = 5;
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+		ctx.beginPath();
+		ctx.moveTo(0, -40); ctx.lineTo(-12, 0); // left leg
+		if (o.wiggle) { // right leg, wiggling like the tail it used to be
+			ctx.moveTo(0, -40);
+			for (var w = 1; w <= 6; w++) ctx.lineTo(12 * w / 6 + Math.sin(lt / 45 + w) * 5 * o.wiggle, -40 + 40 * w / 6);
+		} else {
+			ctx.moveTo(0, -40); ctx.lineTo(12, 0);
+		}
+		ctx.moveTo(0, -40); ctx.lineTo(0, -82); // body
+		var arms = o.arms || 'side';
+		if (arms === 'up') {
+			ctx.moveTo(0, -72); ctx.lineTo(-22, -100); ctx.moveTo(0, -72); ctx.lineTo(22, -100);
+		} else if (arms === 'thumb') { // one arm up in a thumbs-up, one at his side
+			ctx.moveTo(0, -72); ctx.lineTo(18, -86); ctx.lineTo(22, -104);
+			ctx.moveTo(0, -72); ctx.lineTo(-16, -50);
+		} else if (arms === 'pat') { // patting himself down to check he's real
+			var pat = Math.sin(lt / 90) * 6;
+			ctx.moveTo(0, -72); ctx.lineTo(-14, -62 + pat); ctx.lineTo(-2, -58 + pat);
+			ctx.moveTo(0, -72); ctx.lineTo(14, -56 - pat); ctx.lineTo(2, -50 - pat);
+		} else {
+			ctx.moveTo(0, -72); ctx.lineTo(-16, -50); ctx.moveTo(0, -72); ctx.lineTo(16, -50);
+		}
+		ctx.stroke();
+		if (arms === 'thumb') { // the thumb
+			ctx.lineWidth = 4;
+			ctx.beginPath(); ctx.moveTo(22, -104); ctx.lineTo(28, -110); ctx.stroke();
+		}
+		if (o.jotaro) { // the intro's Jotaro figure: his face icon and cap
+			ctx.restore();
+			var fk = k * Math.max(0.05, rise), fy = y - 98 * fk, fr = 16 * k;
+			if (rise > 0.6) {
+				introFace(jotaroImg, JOTARO_FACE, x, fy, fr);
+				ctx.fillStyle = '#16213f';
+				ctx.fillRect(x - fr, fy - fr - 2 * k, fr * 2, 7 * k);
+				ctx.fillRect(x, fy - fr + 3 * k, fr + 6 * k, 3 * k);
+			}
+			if (o.crown) {
+				ctx.save();
+				ctx.translate(x, fy - fr - 6 * k - (1 - o.crown) * 120);
+				ctx.scale(k, k);
+				ctx.fillStyle = '#ffd400';
+				ctx.strokeStyle = '#a87900';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.moveTo(-11, 4); ctx.lineTo(-11, -8); ctx.lineTo(-5, -2); ctx.lineTo(0, -12);
+				ctx.lineTo(5, -2); ctx.lineTo(11, -8); ctx.lineTo(11, 4); ctx.closePath();
+				ctx.fill(); ctx.stroke();
+				ctx.restore();
+			}
+			return;
+		}
+		ctx.beginPath(); ctx.arc(0, -98, 15, 0, Math.PI * 2); ctx.fill();
+		ctx.fillStyle = '#1a0f2b';
+		var er = o.wide ? 3.4 : 2.4;
+		ctx.beginPath(); ctx.arc(-5, -100, er, 0, Math.PI * 2); ctx.arc(5, -100, er, 0, Math.PI * 2); ctx.fill();
+		if (o.wide) { ctx.beginPath(); ctx.arc(0, -91, 3, 0, Math.PI * 2); ctx.fill(); }
+		else { ctx.lineWidth = 2; ctx.strokeStyle = '#1a0f2b'; ctx.beginPath(); ctx.arc(0, -95, 5, 0.2, Math.PI - 0.2); ctx.stroke(); }
+		if (o.crown) { // Hard mode: a small gold crown
+			var cy = -113 - (1 - o.crown) * 120;
+			ctx.fillStyle = '#ffd400';
+			ctx.strokeStyle = '#a87900';
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.moveTo(-11, cy + 8); ctx.lineTo(-11, cy - 4); ctx.lineTo(-5, cy + 2); ctx.lineTo(0, cy - 8);
+			ctx.lineTo(5, cy + 2); ctx.lineTo(11, cy - 4); ctx.lineTo(11, cy + 8); ctx.closePath();
+			ctx.fill(); ctx.stroke();
+		}
+		ctx.restore();
+	}
+
+	// A plain snake (like the one at the end of the intro) through a list of points, head last.
+	function plainSnake(pts, lt, alpha, icon) {
+		ctx.save();
+		ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+		for (var i = 0; i < pts.length; i++) {
+			var head = i === pts.length - 1;
+			ctx.fillStyle = head ? '#4f8fbf' : 'hsl(205, 50%, ' + (30 + i * 2) + '%)';
+			roundRect(pts[i].x - 8, pts[i].y - 8, 16, 16, 5);
+			ctx.fill();
+			if (head && icon) { // the in-game head: Jotaro's face icon in a gold-rimmed tile
+				var hs = 24, hx = pts[i].x - hs / 2, hy = pts[i].y - hs / 2;
+				roundRect(hx, hy, hs, hs, 6);
+				ctx.fillStyle = '#1b2f3d';
+				ctx.fill();
+				if (jotaroImg.complete && jotaroImg.naturalWidth) {
+					ctx.save();
+					roundRect(hx + 1.5, hy + 1.5, hs - 3, hs - 3, 5);
+					ctx.clip();
+					ctx.drawImage(jotaroImg, JOTARO_FACE.x, JOTARO_FACE.y, JOTARO_FACE.size, JOTARO_FACE.size, hx, hy, hs, hs);
+					ctx.restore();
+				}
+				roundRect(hx + 0.75, hy + 0.75, hs - 1.5, hs - 1.5, 6);
+				ctx.strokeStyle = '#d4a017';
+				ctx.lineWidth = 1.5;
+				ctx.stroke();
+			} else if (head) {
+				ctx.fillStyle = '#fff';
+				ctx.fillRect(pts[i].x + 1, pts[i].y - 4, 3, 3); ctx.fillRect(pts[i].x + 1, pts[i].y + 1, 3, 3);
+				if (Math.floor(lt / 200) % 2) { ctx.fillStyle = '#ff4d6d'; ctx.fillRect(pts[i].x + 8, pts[i].y - 1, 7, 2); }
+			} else if (i % 2) {
+				ctx.fillStyle = '#d4a017';
+				ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 2.6, 0, Math.PI * 2); ctx.fill();
+			}
+		}
+		ctx.restore();
+	}
+
+	function snakeLine(x0, y, n, lt, gap) {
+		var pts = [];
+		for (var i = 0; i < n; i++) pts.push({ x: x0 + i * (gap || 18), y: y + Math.sin(lt / 110 - i * 0.9) * 4 });
+		return pts;
+	}
+
+	function snakeCoil(cx, cy, n, lt, grow) {
+		var pts = [];
+		for (var i = 0; i < n; i++) {
+			var f = i / (n - 1), a = f * Math.PI * 3.2 + lt / 600, r = (46 - f * 34) * grow;
+			pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.55 - f * 30 * grow });
+		}
+		return pts;
+	}
+
+	function endingSky(dawn) { // night purple, lightening to dawn
+		var g = ctx.createLinearGradient(0, 0, 0, H);
+		g.addColorStop(0, dawn > 0 ? 'rgb(' + Math.round(30 + 225 * dawn) + ',' + Math.round(14 + 140 * dawn) + ',' + Math.round(50 + 40 * dawn) + ')' : '#1e0e32');
+		g.addColorStop(1, dawn > 0 ? 'rgb(' + Math.round(42 + 213 * dawn) + ',' + Math.round(30 + 190 * dawn) + ',' + Math.round(70 + 90 * dawn) + ')' : '#2a1d44');
+		ctx.fillStyle = g;
+		ctx.fillRect(-20, -20, W + 40, H + 40);
+	}
+
+	function drawEnding(now) {
+		var t = s.endT, info = s.endInfo || { hits: 0, best: 0 };
+		var GY = 320;
+		ctx.save();
+		ctx.clearRect(0, 0, W, H);
+		if (s.shake > 0) ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+
+		if (t < 4000) { // 1-2: time cracks, then the clock shatters
+			endingSky(0);
+			var grey = t < 2000;
+			if (grey) ctx.filter = 'grayscale(1) brightness(1.1)';
+			var stagger = t > 2000 ? Math.sin(t / 40) * 6 * (1 - (t - 2000) / 2000) : 0;
+			spiritGhost(290 + stagger, GY, 1.5, 'world', grey ? 0 : t, 0);
+			ctx.filter = 'none';
+			var cx = 290 + stagger, cy = GY - 66 * 1.5;
+			if (grey) { // cracks spread from the clock on its chest
+				ctx.strokeStyle = '#fff';
+				ctx.lineWidth = 2;
+				var reach = ease(t / 1800) * 40;
+				for (var c = 0; c < 6; c++) {
+					var a = c * 1.05 + 0.3;
+					ctx.beginPath(); ctx.moveTo(cx, cy);
+					ctx.lineTo(cx + Math.cos(a) * reach * 0.5 + 4, cy + Math.sin(a) * reach * 0.5 - 3);
+					ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
+					ctx.stroke();
+				}
+				ctx.fillStyle = 'rgba(40,30,60,0.35)';
+				ctx.fillRect(-20, -20, W + 40, H + 40);
+				introText('Time... is running out.', W / 2, 60, 22, '#fff', { shadow: '#000', italic: true, alpha: t / 500 });
+			} else { // gold shards burst out as color floods back in a purple wave
+				var d = t - 2000;
+				ctx.fillStyle = 'rgba(155,92,255,' + Math.max(0, 0.45 - d / 3000) + ')';
+				ctx.beginPath(); ctx.arc(cx, cy, ease(d / 900) * 520, 0, Math.PI * 2); ctx.fill();
+				for (var sh = 0; sh < 18; sh++) {
+					var sa = sh * 0.35 + 0.2, sd = ease(d / 1200) * (60 + (sh * 37) % 120);
+					ctx.save();
+					ctx.translate(cx + Math.cos(sa) * sd, cy + Math.sin(sa) * sd + (d / 1000) * (d / 1000) * 60);
+					ctx.rotate(d / 120 + sh);
+					ctx.fillStyle = sh % 3 ? '#ffd400' : '#fff3c0';
+					ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, 3); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill();
+					ctx.restore();
+				}
+				if (d < 900) introText('CRACK!', cx, cy - 70, 34, '#ffd400', { shadow: '#5a0000', italic: true });
+			}
+		} else if (t < 9500) { // 3-4: the snake rises, then the final rush
+			endingSky(0);
+			introSpeedLines(t, 'rgba(255,255,255,' + (t > 6500 ? 0.14 : 0.05) + ')');
+			var rising = ease((t - 4000) / 1600);
+			var rush = t > 6500;
+			spiritGhost(290 + (rush ? Math.sin(t / 30) * 4 : 0), GY, 1.4, 'world', t, 0, { alpha: rush ? 0.85 - (t - 6500) / 6000 : 0.85 });
+			spiritGhost(128, GY - (1 - rising) * 60, 1.45, 'star', t, rush ? Math.sin(t / 25) * 14 : 0, { alpha: rising });
+			plainSnake(snakeCoil(70, GY - 10, 12, t, 0.6 + rising * 0.4), t, 1, true);
+			if (rush) { // the fists blur across the gap
+				var dd = t - 6500;
+				for (var fi = 0; fi < 14; fi++) {
+					var ph = (dd / 90 + fi * 0.37) % 1, fy = 190 + ((fi * 37) % 100);
+					ctx.fillStyle = '#b07bff';
+					ctx.beginPath(); ctx.arc(170 + ph * 80, fy, 9, 0, Math.PI * 2); ctx.fill();
+				}
+				var shown = Math.min(info.hits, Math.round(info.hits * ease(dd / 2600)));
+				introText(shown + ' HITS!', W / 2, 60, 34, '#c77dff', { shadow: '#2a0050', italic: true, scale: 1 + (Math.floor(dd / 90) % 2) * 0.05 });
+				s.shake = 3;
+			} else {
+				introText('Your snake rises...', W / 2, 60, 24, '#e2d4ff', { shadow: '#2a0050', italic: true, alpha: (t - 4300) / 500 });
+			}
+		} else if (t < 12000) { // 5: DIO falls
+			var d5 = t - 9500;
+			endingSky(0);
+			spiritGhost(290, GY + d5 / 20, 1.4, 'world', t, 0, { alpha: Math.max(0, 0.6 - d5 / 1800) });
+			plainSnake(snakeLine(40, GY - 8, 8, t), t, 1, true);
+			var px = W / 2, py = 170, pr = 52;
+			if (d5 < 900) { // the portrait, cracking
+				introFace(dioImg, null, px, py, pr);
+				ctx.strokeStyle = '#fff';
+				ctx.lineWidth = 2.5;
+				ctx.beginPath();
+				ctx.moveTo(px - 10, py - pr); ctx.lineTo(px + 4, py - 16); ctx.lineTo(px - 8, py + 10); ctx.lineTo(px + 6, py + pr);
+				ctx.moveTo(px - pr, py + 6); ctx.lineTo(px - 8, py + 10); ctx.lineTo(px + pr, py - 4);
+				ctx.stroke();
+			} else { // ...then it falls apart in four pieces
+				var fall = (d5 - 900) / 1000;
+				for (var q = 0; q < 4; q++) {
+					var qx = q % 2 ? 1 : -1, qy = q < 2 ? -1 : 1;
+					ctx.save();
+					ctx.globalAlpha = Math.max(0, 1 - fall * 0.7);
+					ctx.translate(px + qx * fall * 50, py + qy * 6 + fall * fall * 160);
+					ctx.rotate(qx * fall * 0.9);
+					ctx.beginPath(); ctx.rect(qx > 0 ? 0 : -pr - 2, qy > 0 ? 0 : -pr - 2, pr + 2, pr + 2); ctx.clip();
+					introFace(dioImg, null, 0, 0, pr);
+					ctx.restore();
+				}
+			}
+			introText('DIO falls!', W / 2, 64, 34, '#ffd400', { shadow: '#5a0000', italic: true, alpha: d5 / 400 });
+		} else if (t < 17000) { // 6-7: the road roller rewinds, and the snake turns back
+			endingSky(0);
+			ctx.fillStyle = '#2c1d44';
+			ctx.fillRect(-20, GY, W + 40, H);
+			if (t < 14000) {
+				var d6 = t - 12000, rx = W + 130 - (d6 / 2000) * (W + 260); // reverses across, drum trailing
+				plainSnake(snakeLine(150, GY - 12, 7, t), t, 1, true);
+				ctx.save();
+				ctx.translate(rx, GY - 70);
+				ctx.scale(0.8, 0.8);
+				drawRoadRollerShape();
+				ctx.restore();
+				introText('Wait... rewind that.', W / 2, 70, 24, '#fff', { shadow: '#5a2a8a', italic: true });
+				introText('◀◀', W / 2, 110, 30, '#ffd400', { alpha: Math.floor(d6 / 250) % 2 ? 1 : 0.4 });
+			} else {
+				var d7 = t - 14000, fx = 120;
+				var slide = ease(d7 / 800); // the segments slide together toward where he'll stand
+				if (d7 < 1100) {
+					var pts = snakeLine(150, GY - 12, 7, t);
+					for (var pi = 0; pi < pts.length; pi++) pts[pi].x = pts[pi].x + (fx - pts[pi].x) * slide;
+					plainSnake(pts, t, 1 - Math.max(0, (d7 - 800) / 300), true);
+				}
+				if (d7 > 200) { // the intro's arrow, pointing back the other way
+					ctx.strokeStyle = '#ffd400'; ctx.fillStyle = '#ffd400'; ctx.lineWidth = 6;
+					ctx.beginPath(); ctx.moveTo(300, GY - 20); ctx.lineTo(214, GY - 20); ctx.stroke();
+					ctx.beginPath(); ctx.moveTo(200, GY - 20); ctx.lineTo(214, GY - 31); ctx.lineTo(214, GY - 9); ctx.closePath(); ctx.fill();
+				}
+				if (d7 > 800) {
+					var up = ease((d7 - 800) / 600);
+					var wig = d7 < 2300 ? Math.max(0, 1 - (d7 - 1400) / 900) : 0;
+					humanFigure(fx, GY, 1.1, t, { jotaro: true, rise: up, arms: d7 > 1800 ? 'pat' : (d7 > 1400 ? 'up' : 'side'), wide: d7 > 1400, wiggle: d7 > 1400 ? wig : 0,
+						crown: s.diff === 'hard' && d7 > 2200 ? ease((d7 - 2200) / 500) : 0 });
+					if (d7 > 800 && d7 < 1200) introText('POP!', fx + 50, GY - 140, 30, '#ffd400', { shadow: '#8a0000', italic: true });
+				}
+				if (d7 > 1600) introText('Hands! Legs! No more tail!', W / 2, 60, 20, '#fff', { shadow: '#5a2a8a', italic: true, alpha: (d7 - 1600) / 400 });
+			}
+		} else { // 8-9: sunrise over the pyramids, then VICTORY
+			var d8 = t - 17000, dawn = ease(d8 / 2200);
+			endingSky(dawn);
+			ctx.fillStyle = 'rgba(255,230,140,' + dawn + ')'; // the sun coming up
+			ctx.beginPath(); ctx.arc(300, 250 - dawn * 70, 34, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = dawn > 0.5 ? '#7a4a2a' : '#3a2440'; // pyramids
+			[[230, 70, 90], [320, 50, 64], [380, 34, 44]].forEach(function (pp) {
+				ctx.beginPath(); ctx.moveTo(pp[0] - pp[1], 300); ctx.lineTo(pp[0], 300 - pp[2]); ctx.lineTo(pp[0] + pp[1], 300); ctx.closePath(); ctx.fill();
+			});
+			ctx.fillStyle = dawn > 0.5 ? '#d9a45a' : '#4a3150'; // the dune he stands on
+			ctx.beginPath(); ctx.ellipse(120, 360, 200, 70, 0, Math.PI, 0); ctx.fill();
+			ctx.fillRect(-20, 358, W + 40, 60);
+			spiritGhost(150, 300, 1.25, 'star', t, 0, { alpha: Math.max(0, 0.7 - d8 / 2500) });
+			for (var sp = 0; sp < 10; sp++) { // the spirit fading into sparkles
+				var sy = 290 - ((sp * 47 + d8 / 6) % 200), sx = 120 + Math.sin(sp * 2.1 + d8 / 400) * 50;
+				ctx.fillStyle = 'rgba(255,255,255,' + (0.8 * Math.max(0, 1 - d8 / 4000)) + ')';
+				ctx.beginPath(); ctx.arc(sx, sy, 2 + (sp % 3), 0, Math.PI * 2); ctx.fill();
+			}
+			humanFigure(110, 296, 1.0, t, { jotaro: true, arms: 'thumb', crown: s.diff === 'hard' ? 1 : 0 });
+			if (t >= 19500) {
+				var d9 = t - 19500;
+				introText('VICTORY!', W / 2, 90, 52, '#ffd400', { shadow: '#8a2be2', italic: true, scale: 1 + Math.max(0, 0.8 - d9 / 250) });
+				if (d9 > 500) introText('...and he\'s human again.', W / 2, 136, 18, '#3a1a5a', { stroke: '#fff3d6', italic: true, alpha: (d9 - 500) / 400 });
+			}
+		}
+		introText('click / Space / Esc to skip', W - 8, 12, 10, 'rgba(255,255,255,0.6)', { align: 'right', stroke: 'rgba(0,0,0,0.6)' });
+		ctx.restore();
+	}
+
+	// Losing: the snake slumps and sighs. Still a snake.
+	function drawDefeatGag(now) {
+		var t = s.endT, GY = 260;
+		ctx.save();
+		ctx.clearRect(0, 0, W, H);
+		ctx.fillStyle = '#14101e';
+		ctx.fillRect(0, 0, W, H);
+		ctx.fillStyle = '#211a30';
+		ctx.fillRect(0, GY + 12, W, H);
+		var droop = ease((t - 700) / 900);
+		var pts = [];
+		for (var i = 0; i < 6; i++) {
+			var head = i === 5;
+			pts.push({ x: 150 + i * 18, y: GY + (head ? droop * 10 : 0) + Math.sin(t / 400 - i) * (1 - droop) * 3 });
+		}
+		plainSnake(pts, 1);
+		if (t > 900 && t < 2400) { // the sigh
+			var puff = (t - 900) / 1500;
+			ctx.fillStyle = 'rgba(220,220,240,' + (0.6 * (1 - puff)) + ')';
+			ctx.beginPath(); ctx.arc(262 + puff * 30, GY - 6 - puff * 24, 6 + puff * 10, 0, Math.PI * 2); ctx.fill();
+			introText('*sigh*', 280 + puff * 20, GY - 40 - puff * 16, 16, '#bbb', { italic: true, alpha: 1 - puff });
+		}
+		if (t > 1500) introText('...still a snake.', W / 2, 150, 26, '#d8d0ff', { shadow: '#000', italic: true, alpha: (t - 1500) / 500 });
+		introText('click / Space / Esc to skip', W - 8, 12, 10, 'rgba(255,255,255,0.6)', { align: 'right', stroke: 'rgba(0,0,0,0.6)' });
+		ctx.restore();
+	}
 
 	function startIntro() {
 		s = freshState();
@@ -2983,19 +3378,6 @@
 		showMenu();
 	}
 
-	function openVideo() {
-		els.videoSlot.innerHTML = '<iframe src="https://www.youtube.com/embed/iwXd_MqYQGk?autoplay=1" ' +
-			'allow="autoplay; encrypted-media" allowfullscreen title="How the fight ends"></iframe>';
-		els.videoModal.hidden = false;
-		var widget = musicWidget();
-		if (widget) widget.pause();
-	}
-
-	function closeVideo() {
-		els.videoModal.hidden = true;
-		els.videoSlot.innerHTML = '';
-	}
-
 	function onOverlayClick(e) {
 		var btn = e.target.closest('[data-action]');
 		if (!btn) {
@@ -3011,7 +3393,7 @@
 			case 'nextdiff': newFight(nextDifficulty(s.diff)); break;
 			case 'menu': selectedDiff = s.diff; showMenu(); break;
 			case 'resume': togglePause(); break;
-			case 'video': openVideo(); break;
+			case 'ending': replayEnding(); break;
 		}
 	}
 
@@ -3041,10 +3423,6 @@
 
 	function onKeyDown(e) {
 		audioCtx();
-		if (!els.videoModal.hidden) {
-			if (e.code === 'Escape') closeVideo();
-			return;
-		}
 		var dir = KEYMAP[e.code];
 		if (dir) {
 			e.preventDefault();
@@ -3069,6 +3447,7 @@
 			case 'Escape':
 				e.preventDefault();
 				if (s.mode === 'intro') { endIntro(); break; }
+				if (s.mode === 'ending' || s.mode === 'defeatAnim') { primaryAction(); break; }
 				togglePause();
 				break;
 			case 'Digit1': selectDifficulty('easy'); break;
@@ -3079,7 +3458,10 @@
 
 	function bindTouch() {
 		var start = null;
-		canvas.addEventListener('pointerdown', function () { if (s.mode === 'intro') endIntro(); });
+		canvas.addEventListener('pointerdown', function () {
+			if (s.mode === 'intro') endIntro();
+			else if (s.mode === 'ending' || s.mode === 'defeatAnim') primaryAction();
+		});
 		canvas.addEventListener('touchstart', function (e) {
 			audioCtx();
 			var t = e.changedTouches[0];
@@ -3155,7 +3537,7 @@
 		ctx = canvas.getContext('2d');
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
-			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText', 'videoModal', 'videoSlot',
+			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText',
 			'miniHpFill', 'miniTimer', 'comboMeter', 'comboCount', 'comboFill', 'comboBest', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
@@ -3189,8 +3571,6 @@
 			document.addEventListener('keydown', startMusic, true);
 		}
 		els.musicStyle.addEventListener('change', updateMusic);
-		document.getElementById('closeVideo').addEventListener('click', closeVideo);
-		els.videoModal.addEventListener('click', function (e) { if (e.target === els.videoModal) closeVideo(); });
 
 		// Auto-pause when the tab loses focus.
 		window.addEventListener('blur', function () {

@@ -13,7 +13,7 @@ const server = require('./server');
 // the game's own functions.
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'javascripts', 'snake.js'), 'utf8');
 const HOOK = '\twindow.__game = { s: function () { return s; }, step: step, update: update, newFight: newFight,' +
-	' startRoller: startRoller, rollerImpact: rollerImpact, introLength: introLength, showMenu: showMenu, FIGHT_MS: FIGHT_MS };\n';
+	' startRoller: startRoller, rollerImpact: rollerImpact, introLength: introLength, showMenu: showMenu, render: render, FIGHT_MS: FIGHT_MS };\n';
 const ANCHOR = '\tfunction init() {';
 assert.ok(SOURCE.includes(ANCHOR), 'snake.js no longer has the init() anchor the tests hook into');
 const HOOKED = SOURCE.replace(ANCHOR, HOOK + ANCHOR);
@@ -253,7 +253,7 @@ test('exactly three Road Rollers drop in a full fight, at least 10s apart', asyn
 	});
 	assert.equal(r.drops.length, 3, 'drops at ' + r.drops.join(', '));
 	for (let i = 1; i < r.drops.length; i++) assert.ok(r.drops[i] - r.drops[i - 1] >= 10000);
-	assert.equal(r.mode, 'defeat', 'the clock should run out with DIO at full health');
+	assert.equal(r.mode, 'defeatAnim', 'the clock should run out with DIO at full health');
 });
 
 test('the star power-up hits DIO, adds 1s and gives invincibility', async (t) => {
@@ -304,7 +304,7 @@ test('phases also advance each minute of the fight clock', async (t) => {
 	assert.deepEqual(r, [2, 3]);
 });
 
-test('winning shows the victory screen, and Space plays again without the video', async (t) => {
+test('winning plays the ending, then the victory card; Space plays again', async (t) => {
 	const { page, errors } = await openGame(t);
 	await fight(page, 'easy');
 	await page.evaluate(() => {
@@ -313,26 +313,64 @@ test('winning shows the victory screen, and Space plays again without the video'
 		s.dio = { x: s.snake[0].x + 1, y: s.snake[0].y };
 		G.step();
 	});
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'ending');
+	assert.equal(await page.isVisible('#overlay'), false, 'the ending plays on the board, with no overlay');
+	await page.keyboard.press('Space'); // skip
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'victory');
 	assert.ok(await page.isVisible('#overlay [data-action="retry"]'));
+	assert.equal(await page.locator('iframe').count(), 0, 'no YouTube video anywhere');
 	await page.keyboard.press('Space');
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'countdown');
-	assert.equal(await page.evaluate(() => document.getElementById('videoModal').hidden), true);
 	assert.deepEqual(errors, []);
 });
 
-test('running out of time is a defeat with a DIO quote, and Space retries', async (t) => {
-	const { page } = await openGame(t);
+test('the ending plays all the way through to the victory card, and can be replayed', async (t) => {
+	const { page, errors } = await openGame(t);
+	await fight(page, 'hard');
+	const r = await page.evaluate(() => {
+		const G = window.__game, s = G.s();
+		s.dioHp = 1;
+		s.dio = { x: s.snake[0].x + 1, y: s.snake[0].y };
+		G.step();
+		let frames = 0;
+		while (G.s().mode === 'ending' && frames < 1000) { G.update(50); G.render(performance.now()); frames++; }
+		return { mode: G.s().mode, seconds: frames * 0.05 };
+	});
+	assert.equal(r.mode, 'victory');
+	assert.ok(r.seconds > 15 && r.seconds < 30, 'ending lasted ' + r.seconds + 's');
+	await page.locator('#overlay [data-action="ending"]').dispatchEvent('click');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'ending', 'Watch ending replays it');
+	await page.keyboard.press('Escape');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'victory', 'Esc skips it');
+	assert.deepEqual(errors, []);
+});
+
+test('running out of time plays the "still a snake" gag, then the defeat card', async (t) => {
+	const { page, errors } = await openGame(t);
 	await fight(page, 'medium');
 	await page.evaluate(() => {
 		const G = window.__game, s = G.s();
 		s.timeLeft = 10;
 		G.update(16);
 	});
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'defeatAnim');
+	await page.evaluate(() => {
+		const G = window.__game;
+		for (let i = 0; i < 100 && G.s().mode === 'defeatAnim'; i++) { G.update(50); G.render(performance.now()); }
+	});
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'defeat');
 	assert.ok(await page.isVisible('#overlay .dio-quote'));
 	await page.keyboard.press('Space');
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'countdown');
+	assert.deepEqual(errors, []);
+});
+
+test('Space skips the defeat gag straight to the card', async (t) => {
+	const { page } = await openGame(t);
+	await fight(page, 'medium');
+	await page.evaluate(() => { const G = window.__game; G.s().timeLeft = 10; G.update(16); });
+	await page.keyboard.press('Space');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'defeat');
 });
 
 test('Escape pauses and resumes the fight', async (t) => {
