@@ -67,7 +67,8 @@
 			tick: 105, minTick: 70, hp: 40,
 			attackEvery: 4300, stopChance: 0.35, knives: 2, knifeSpeed: 10, knifeWarn: 750,
 			dioStopMs: 1800, dodge: 0.28, crashPenalty: 6, rollerPenalty: 40,
-			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, starEvery: 16000
+			knifePenalty: 3, powerEvery: 13000, playerStopMs: 4000, starEvery: 16000,
+			knivesByStage: [2, 4, 6] // warned knives per volley, minute by minute
 		}
 	};
 
@@ -453,7 +454,7 @@
 		s.stage = n;
 		s.tickMs = Math.max(c.minTick, Math.round(c.tick * (1 - 0.12 * r)));
 		s.attackEvery = c.attackEvery * (1 - 0.15 * r);
-		s.knifeCount = c.knives + (r >= 2 ? 1 : 0);
+		s.knifeCount = c.knivesByStage ? c.knivesByStage[r] : c.knives + (r >= 2 ? 1 : 0);
 		if (!announce) return;
 		sfx('stage');
 		s.shake = 8;
