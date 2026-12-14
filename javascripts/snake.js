@@ -2731,6 +2731,39 @@
 		ctx.restore();
 	}
 
+	// Draws whatever draw() paints as one flat silhouette colour, with a rim of rimColor
+	// peeking out on the right (offset rimDx px). Uses two reusable offscreen canvases.
+	var silCanvas = null, rimCanvas = null;
+	function drawSilhouette(draw, color, rimColor, rimDx, alpha) {
+		if (!silCanvas) { silCanvas = document.createElement('canvas'); rimCanvas = document.createElement('canvas'); }
+		var cw = canvas.width, chh = canvas.height, scale = cw / W;
+		[silCanvas, rimCanvas].forEach(function (c) { if (c.width !== cw || c.height !== chh) { c.width = cw; c.height = chh; } });
+		var sctx = silCanvas.getContext('2d'), rctx = rimCanvas.getContext('2d');
+		sctx.setTransform(1, 0, 0, 1, 0, 0);
+		sctx.clearRect(0, 0, cw, chh);
+		sctx.setTransform(scale, 0, 0, scale, 0, 0);
+		var real = ctx;
+		ctx = sctx; // the drawing helpers all use ctx
+		try { draw(); } finally { ctx = real; }
+		sctx.setTransform(1, 0, 0, 1, 0, 0);
+		rctx.setTransform(1, 0, 0, 1, 0, 0);
+		rctx.clearRect(0, 0, cw, chh);
+		rctx.globalCompositeOperation = 'source-over';
+		rctx.drawImage(silCanvas, 0, 0);
+		rctx.globalCompositeOperation = 'source-in';
+		rctx.fillStyle = rimColor;
+		rctx.fillRect(0, 0, cw, chh);
+		sctx.globalCompositeOperation = 'source-in';
+		sctx.fillStyle = color;
+		sctx.fillRect(0, 0, cw, chh);
+		sctx.globalCompositeOperation = 'source-over';
+		ctx.save();
+		ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+		ctx.drawImage(rimCanvas, rimDx, 0, W, H);
+		ctx.drawImage(silCanvas, 0, 0, W, H);
+		ctx.restore();
+	}
+
 	function introSpeedLines(t, color) {
 		ctx.strokeStyle = color;
 		ctx.lineWidth = 2;
@@ -2842,8 +2875,58 @@
 			ctx.fillStyle = '#3a3f4a'; // cross bars
 			ctx.fillRect(-20, 54, W + 40, 10);
 			ctx.fillRect(-20, 336, W + 40, 10);
-			if (lt > 900) introText('Locked up... and it\'s his own choice.', W / 2, 380, 17, '#d8dcff', { shadow: '#000', italic: true, alpha: (lt - 900) / 600 });
-			if (lt > 2400) introText('Something is wrong with him.', W / 2, 26, 16, '#c9a6ff', { shadow: '#000', italic: true, alpha: (lt - 2400) / 600 });
+			if (lt > 500) introText('Something is wrong with him.', W / 2, 26, 16, '#c9a6ff', { shadow: '#000', italic: true, alpha: (lt - 500) / 600 });
+			if (lt > 2200) introText('Locked up... and it\'s his own choice.', W / 2, 380, 17, '#d8dcff', { shadow: '#000', italic: true, alpha: (lt - 2200) / 600 });
+		} },
+		{ ms: 3600, draw: function (lt, p) { // rumors of DIO: purple mist, sparkles, a shadow with red eyes
+			ctx.fillStyle = '#0d0716';
+			ctx.fillRect(-20, -20, W + 40, H + 40);
+			for (var m = 0; m < 14; m++) { // drifting purple smoke
+				var mx = 200 + Math.sin(m * 1.9 + lt / 1400) * 150, my = 210 + Math.cos(m * 2.7 + lt / 1700) * 110;
+				var mr = 60 + (m * 23) % 50;
+				var mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
+				mg.addColorStop(0, 'rgba(110,60,200,0.22)');
+				mg.addColorStop(1, 'rgba(110,60,200,0)');
+				ctx.fillStyle = mg;
+				ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+			}
+			// DIO's gold spirit rises in the mist as a near-black silhouette,
+			// with only a faint yellow rim down its right side.
+			var loom = ease(lt / 1800), SK = 2.3, sfx0 = 205, sfy = 430 - loom * 30;
+			drawSilhouette(function () {
+				spiritGhost(sfx0, sfy, SK, 'world', lt, 0);
+				spiritGhost(sfx0, sfy, SK, 'world', lt, 0); // twice, so it's solid
+			}, '#050308', 'rgba(255,200,70,' + (0.4 * loom) + ')', 3, loom);
+			if (lt > 1400) { // its red eyes open
+				var blink = Math.min(1, (lt - 1400) / 300), eyy = sfy + Math.sin(lt / 260) * 4 - 101 * SK;
+				ctx.save();
+				ctx.shadowColor = '#ff2a2a';
+				ctx.shadowBlur = 16;
+				ctx.fillStyle = '#ff3b3b';
+				[-9, 0].forEach(function (ex) {
+					var cx = sfx0 + ex * SK;
+					ctx.beginPath();
+					ctx.moveTo(cx - 4 * SK, eyy - 2 * SK * blink); ctx.lineTo(cx + 4 * SK, eyy); ctx.lineTo(cx - 4 * SK, eyy + 1.5 * SK * blink);
+					ctx.closePath();
+					ctx.fill();
+				});
+				ctx.restore();
+			}
+			for (var sp = 0; sp < 9; sp++) { // twinkling sparkles
+				var sx = [40, 350, 90, 320, 60, 370, 150, 280, 200][sp], sy = [40, 70, 160, 190, 300, 290, 60, 330, 120][sp];
+				var tw = 3 + 6 * Math.abs(Math.sin(lt / 300 + sp * 1.3));
+				ctx.save();
+				ctx.shadowColor = '#e8c8ff';
+				ctx.shadowBlur = 12;
+				ctx.fillStyle = '#ffffff';
+				ctx.beginPath();
+				ctx.moveTo(sx, sy - tw * 2); ctx.lineTo(sx + tw * 0.35, sy); ctx.lineTo(sx, sy + tw * 2); ctx.lineTo(sx - tw * 0.35, sy); ctx.closePath();
+				ctx.moveTo(sx - tw * 2, sy); ctx.lineTo(sx, sy + tw * 0.35); ctx.lineTo(sx + tw * 2, sy); ctx.lineTo(sx, sy - tw * 0.35); ctx.closePath();
+				ctx.fill();
+				ctx.restore();
+			}
+			if (lt > 600) introText('Rumors of DIO', W / 2, 330, 26, '#ffd400', { shadow: '#3a0050', italic: true, alpha: (lt - 600) / 500 });
+			if (lt > 1300) introText('have stirred him to action.', W / 2, 362, 20, '#e2d4ff', { shadow: '#000', italic: true, alpha: (lt - 1300) / 500 });
 		} },
 		{ ms: 3500, draw: function (lt, p, now) { // STAND PROUD slams in
 			ctx.fillStyle = '#050008';
