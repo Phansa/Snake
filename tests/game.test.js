@@ -420,3 +420,31 @@ test('the phone d-pad turns the snake and starts the fight', async (t) => {
 	assert.equal(r.mode, 'playing');
 	assert.equal(r.next, 'up');
 });
+
+test('developer mode previews the ending and defeat gag without playing, and is remembered', async (t) => {
+	const { page, errors } = await openGame(t);
+	assert.equal(await page.isVisible('#devPanel'), false, 'off by default');
+	await page.check('#devToggle');
+	assert.ok(await page.isVisible('#devPanel'));
+
+	await page.click('#devPanel [data-dev="ending"][data-diff="hard"]');
+	const ending = await page.evaluate(() => ({ mode: window.__game.s().mode, diff: window.__game.s().diff }));
+	assert.deepEqual(ending, { mode: 'ending', diff: 'hard' });
+	await page.keyboard.press('Space');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'victory');
+	assert.match(await page.textContent('#overlay'), /Developer preview/);
+	assert.equal(await page.evaluate(() => localStorage.getItem('phansaSnakeHiscores')), null, 'previews never save a hi-score');
+
+	await page.click('#devPanel [data-dev="defeat"]');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'defeatAnim');
+	await page.keyboard.press('Space');
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'defeat');
+
+	await page.reload();
+	await page.waitForFunction(() => window.__game);
+	assert.equal(await page.isChecked('#devToggle'), true, 'remembered after a reload');
+	assert.ok(await page.isVisible('#devPanel'));
+	await page.uncheck('#devToggle');
+	assert.equal(await page.isVisible('#devPanel'), false);
+	assert.deepEqual(errors, []);
+});

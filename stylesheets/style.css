@@ -378,3 +378,10 @@ body::before {
 	50% { transform: scale(1.06); box-shadow: 0 0 18px rgba(255, 212, 0, 0.6); }
 }
 @media (prefers-reduced-motion: reduce) { .overlay .btn-start { animation: none; } }
+
+/* Developer mode: preview buttons for the ending and the defeat gag. */
+.dev-settings { margin-top: 8px; }
+.dev-panel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; width: 100%; }
+.dev-panel[hidden] { display: none; }
+.dev-panel .btn { font-size: 0.8rem; padding: 5px 9px; }
+.dev-label { font-size: 0.8rem; color: #c9b6ff; }

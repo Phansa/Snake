@@ -4,7 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Snake's Bizarre Adventure</title>
-	<link rel="stylesheet" href="stylesheets/style.css?v=2.2.5">
+	<link rel="stylesheet" href="stylesheets/style.css?v=2.2.6">
 </head>
 <body>
 	<header class="title">
@@ -66,6 +66,16 @@
 				</label>
 				<p id="musicStatus" class="music-status" aria-live="polite"></p>
 			</section>
+			<section class="settings dev-settings" aria-label="Developer settings">
+				<label><input type="checkbox" id="devToggle"> Developer mode</label>
+				<div id="devPanel" class="dev-panel" hidden>
+					<span class="dev-label">Preview:</span>
+					<button type="button" class="btn" data-dev="ending" data-diff="easy">Ending (Easy)</button>
+					<button type="button" class="btn" data-dev="ending" data-diff="medium">Ending (Medium)</button>
+					<button type="button" class="btn" data-dev="ending" data-diff="hard">Ending (Hard)</button>
+					<button type="button" class="btn" data-dev="defeat">Defeat gag</button>
+				</div>
+			</section>
 		</section>
 
 		<aside class="panel">
@@ -108,10 +118,10 @@
 		</aside>
 	</main>
 
-	<div class="version-badge" title="Game version">v2.2.5</div>
+	<div class="version-badge" title="Game version">v2.2.6</div>
 
 
 	<script src="javascripts/soundcloudapi.js"></script>
-	<script src="javascripts/snake.js?v=2.2.5"></script>
+	<script src="javascripts/snake.js?v=2.2.6"></script>
 </body>
 </html>

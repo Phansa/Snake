@@ -504,6 +504,7 @@
 		s.mode = 'defeat';
 		var isNew = s.endInfo.isNew, line = s.endInfo.line;
 		showOverlay(
+			(s.endInfo.dev ? '<p class="small">Developer preview</p>' : '') +
 			'<h2>Time\'s up! DIO wins</h2>' +
 			'<p class="dio-quote">&ldquo;' + line + '&rdquo; &mdash; DIO</p>' +
 			'<p class="big">DIO survived with <b>' + s.dioHp + '</b> / ' + s.dioMaxHp + ' HP.</p>' +
@@ -539,6 +540,7 @@
 		s.mode = 'victory';
 		var next = s.endInfo.next, bonus = s.endInfo.bonus, isNew = s.endInfo.isNew;
 		showOverlay(
+			(s.endInfo.dev ? '<p class="small">Developer preview</p>' : '') +
 			'<h2>You defeated DIO!</h2>' +
 			'<p class="dio-quote">...and he\'s human again.</p>' +
 			'<p class="big">Beat him with ' + formatTime(s.timeLeft) + ' to spare on ' + s.cfg.label + '.</p>' +
@@ -2025,6 +2027,31 @@
 		for (var i = 0; i < ENDING_SOUNDS.length; i++) {
 			if (ENDING_SOUNDS[i][0] > from && ENDING_SOUNDS[i][0] <= to) sfx(ENDING_SOUNDS[i][1]);
 		}
+	}
+
+	// Developer mode: play the ending or the defeat gag at any time, without beating the game.
+	function devPreview(kind, diff) {
+		newFight(diff || selectedDiff);
+		s.endT = 0;
+		if (kind === 'defeat') {
+			s.mode = 'defeatAnim';
+			s.endInfo = { isNew: false, line: pick(TAUNTS.lose), dev: true };
+		} else {
+			s.dioHp = 0;
+			s.mode = 'ending';
+			s.endInfo = { next: nextDifficulty(s.diff), bonus: 0, isNew: false, hits: 30, best: 4, dev: true };
+		}
+		hideOverlay();
+	}
+
+	function loadDevPref() {
+		try { return localStorage.getItem('phansaSnakeDev') === 'on'; } catch (e) { return false; }
+	}
+
+	function setDevMode(on) {
+		els.devToggle.checked = on;
+		els.devPanel.hidden = !on;
+		try { localStorage.setItem('phansaSnakeDev', on ? 'on' : 'off'); } catch (e) { /* storage blocked */ }
 	}
 
 	function replayEnding() {
@@ -3537,7 +3564,7 @@
 		ctx = canvas.getContext('2d');
 		overlay = document.getElementById('overlay');
 		['taunt', 'hpFill', 'hpText', 'round', 'timer', 'score', 'hiscore', 'difficulty', 'power', 'status',
-			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText',
+			'sfxToggle', 'musicToggle', 'musicStyle', 'musicStatus', 'musicVolume', 'musicVolumeText', 'devToggle', 'devPanel',
 			'miniHpFill', 'miniTimer', 'comboMeter', 'comboCount', 'comboFill', 'comboBest', 'hpGhost', 'miniHpGhost', 'roundBanner', 'bannerLabel', 'bannerSub', 'bannerClock', 'clockHand', 'clockRing', 'clockText'].forEach(function (id) {
 			els[id] = document.getElementById(id);
 		});
@@ -3571,6 +3598,15 @@
 			document.addEventListener('keydown', startMusic, true);
 		}
 		els.musicStyle.addEventListener('change', updateMusic);
+		setDevMode(loadDevPref());
+		els.devToggle.addEventListener('change', function () { setDevMode(els.devToggle.checked); });
+		els.devPanel.addEventListener('click', function (e) {
+			var b = e.target.closest('[data-dev]');
+			if (!b) return;
+			audioCtx();
+			devPreview(b.getAttribute('data-dev'), b.getAttribute('data-diff'));
+			b.blur(); // so Space skips the preview instead of pressing the button again
+		});
 
 		// Auto-pause when the tab loses focus.
 		window.addEventListener('blur', function () {

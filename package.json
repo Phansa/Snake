@@ -1,6 +1,6 @@
 {
   "name": "snakes-bizarre-adventure",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "private": true,
   "description": "Snake's Bizarre Adventure: a Snake boss fight in the browser",
   "scripts": {
