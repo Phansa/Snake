@@ -2843,7 +2843,7 @@
 			ctx.fillRect(-20, 54, W + 40, 10);
 			ctx.fillRect(-20, 336, W + 40, 10);
 			if (lt > 900) introText('Locked up... and it\'s his own choice.', W / 2, 380, 17, '#d8dcff', { shadow: '#000', italic: true, alpha: (lt - 900) / 600 });
-			if (lt > 2400) introText('Something is with him.', W / 2, 26, 16, '#c9a6ff', { shadow: '#000', italic: true, alpha: (lt - 2400) / 600 });
+			if (lt > 2400) introText('Something is wrong with him.', W / 2, 26, 16, '#c9a6ff', { shadow: '#000', italic: true, alpha: (lt - 2400) / 600 });
 		} },
 		{ ms: 3500, draw: function (lt, p, now) { // STAND PROUD slams in
 			ctx.fillStyle = '#050008';
