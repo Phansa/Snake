@@ -3499,7 +3499,17 @@
 				ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * grow, y1 + (y2 - y1) * grow); ctx.stroke();
 			}
 			ctx.restore();
+			// After his last splash Kakyoin topples off the mast and falls, the dagger with him.
+			var kFall = Math.max(0, lt - 6750) / 1000;
+			var kakFall = function () {
+				ctx.translate(60, 200 + kFall * kFall * 260);
+				ctx.rotate(-kFall * 1.4);
+				ctx.translate(-60, -200);
+			};
+			ctx.save();
+			kakFall();
 			stickFigure(60, 250, 0.75, 'kakyoin', 0, 0); // Kakyoin on the mast, pointing
+			ctx.restore();
 			ctx.fillStyle = '#3a1030'; // DIO on the dome, cape flapping
 			ctx.beginPath(); ctx.moveTo(198, 162); ctx.lineTo(190 + Math.sin(now / 150) * 3, 128); ctx.lineTo(214, 128); ctx.fill();
 			stickFigure(205, 162, 0.42, 'dio', 0);
@@ -3593,6 +3603,7 @@
 			if (lt > 4900) { // in the stopped time DIO left a dagger right at Kakyoin's throat
 				var tp = Math.min(1, (lt - 4900) / 120);
 				ctx.save();
+				kakFall();
 				ctx.translate(77, 192);
 				ctx.rotate(Math.PI); // pointing left, at his neck
 				ctx.scale(1.6 * tp, 1.6 * tp);
