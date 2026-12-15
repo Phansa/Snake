@@ -3521,6 +3521,9 @@
 				ctx.restore();
 			};
 			var kx0 = 74, ky0 = 232; // Kakyoin's hand
+			// DIO's gold spirit steps out to guard him as the emeralds close in, gone again after ZA WARUDO.
+			var guard = Math.min(1, Math.max(0, (lt - 1750) / 250)) * Math.min(1, Math.max(0, 1 - (lt - 3800) / 400));
+			if (guard > 0) spiritGhost(172, 196, 0.72, 'world', lt, lt < 3400 ? Math.sin(lt / 45) * 12 : 0, { alpha: guard });
 			if (lt > 1400 && lt < 5600) { // the splash: a stream of emeralds streaking at DIO, frozen when time stops
 				var bt = Math.min(lt, 3400);
 				var toA = Math.atan2(150 - ky0, 205 - kx0);
@@ -3528,10 +3531,19 @@
 					var born = 1400 + es * 85;
 					if (bt < born) break;
 					var ef = (bt - born) / 650;
-					if (ef > 1.5) continue; // flew past him
 					var spread = ((es * 37) % 11 - 5) * 3;
-					var ex = kx0 + (205 - kx0) * ef - Math.sin(toA) * spread, ey = ky0 + (150 - ky0) * ef + Math.cos(toA) * spread;
-					emerald(ex, ey, toA, 11 + (es % 3) * 3, lt < 5300 ? 1 : (5600 - lt) / 300);
+					var hitF = 0.72; // where the spirit's fists meet them
+					var ex, ey, ea = toA;
+					if (ef < hitF || born < 1750) {
+						if (ef > 1.5) continue;
+						ex = kx0 + (205 - kx0) * ef - Math.sin(toA) * spread; ey = ky0 + (150 - ky0) * ef + Math.cos(toA) * spread;
+					} else { // punched away, scattering up and down
+						var off = (ef - hitF) * 260, dir = es % 2 ? -1 : 1;
+						if (off > 220) continue;
+						ex = kx0 + (205 - kx0) * hitF - off * 0.55; ey = ky0 + (150 - ky0) * hitF + dir * off * 0.8;
+						ea = toA + Math.PI + dir * 0.9 + off / 40;
+					}
+					emerald(ex, ey, ea, 11 + (es % 3) * 3, lt < 5300 ? 1 : (5600 - lt) / 300);
 				}
 			}
 			var resumed = Math.min(1, Math.max(0, (lt - 5600) / 300)); // time moves again
