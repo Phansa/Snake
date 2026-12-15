@@ -3444,7 +3444,7 @@
 			if (lt > 500) introText('EMPEROR!', 100, 60, 24, '#c9a227', { shadow: '#5a3a00', italic: true });
 			if (lt > 1200) introText('SILVER CHARIOT!', 290, 96, 22, '#c9d1d9', { shadow: '#2c3e50', italic: true });
 		} },
-		{ ms: 5600, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo; DIO stops time and throws knives
+		{ ms: 7800, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo; DIO stops time and throws knives; a last splash hits the clock
 			var g = ctx.createLinearGradient(0, 0, 0, H);
 			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
 			ctx.fillStyle = g;
@@ -3462,6 +3462,26 @@
 			ctx.fillRect(166, 200, 78, 30);
 			ctx.fillStyle = '#2a2140';
 			ctx.beginPath(); ctx.arc(205, 200, 38, Math.PI, 0); ctx.fill();
+			ctx.save(); // a clock face on the tower, stuck at three o'clock
+			ctx.translate(205, 272);
+			ctx.fillStyle = '#c9b07a';
+			ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+			ctx.fillStyle = '#f6edd2';
+			ctx.shadowColor = 'rgba(255,230,160,0.8)'; ctx.shadowBlur = 10;
+			ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+			ctx.shadowBlur = 0;
+			ctx.fillStyle = '#2a2140';
+			for (var hr = 0; hr < 12; hr++) { // hour marks
+				var ha = hr / 12 * Math.PI * 2;
+				ctx.fillRect(Math.sin(ha) * 18 - 1.5, -Math.cos(ha) * 18 - 1.5, 3, 3);
+			}
+			ctx.strokeStyle = '#2a2140'; ctx.lineCap = 'round';
+			ctx.lineWidth = 3.5; // hour hand on the 3
+			ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12, 0); ctx.stroke();
+			ctx.lineWidth = 2.5; // minute hand on the 12
+			ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -17); ctx.stroke();
+			ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fillStyle = '#2a2140'; ctx.fill();
+			ctx.restore();
 			ctx.strokeStyle = '#2b2b38'; ctx.lineWidth = 2; // radio mast
 			ctx.beginPath();
 			ctx.moveTo(40, 400); ctx.lineTo(60, 250); ctx.lineTo(80, 400);
@@ -3487,8 +3507,37 @@
 			crewHead(355, 270, 1.7, 'joseph');
 			introText('HIEROPHANT GREEN', W / 2, 36, 22, '#bfffd0', { shadow: '#0a3a1a', italic: true });
 			if (lt > 1400 && lt < 3400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
-			if (lt > 3400) { // DIO answers: ZA WARUDO, then a fan of knives that stops dead in the air
+			var emerald = function (ex, ey, ang, size, alpha) { // one emerald shard, glowing
+				ctx.save();
+				ctx.globalAlpha = alpha;
+				ctx.translate(ex, ey);
+				ctx.rotate(ang);
+				ctx.shadowColor = '#5dff8f'; ctx.shadowBlur = 10;
+				ctx.fillStyle = '#7dffa8';
+				ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(0, -size * 0.45); ctx.lineTo(-size * 0.7, 0); ctx.lineTo(0, size * 0.45); ctx.closePath(); ctx.fill();
+				ctx.fillStyle = '#e8fff0';
+				ctx.beginPath(); ctx.moveTo(size * 0.5, 0); ctx.lineTo(0, -size * 0.18); ctx.lineTo(-size * 0.2, 0); ctx.closePath(); ctx.fill();
+				ctx.restore();
+			};
+			var kx0 = 74, ky0 = 232; // Kakyoin's hand
+			if (lt > 1400 && lt < 5600) { // the splash: a stream of emeralds streaking at DIO, frozen when time stops
+				var bt = Math.min(lt, 3400);
+				var toA = Math.atan2(150 - ky0, 205 - kx0);
+				for (var es = 0; es < 22; es++) {
+					var born = 1400 + es * 85;
+					if (bt < born) break;
+					var ef = (bt - born) / 650;
+					if (ef > 1.5) continue; // flew past him
+					var spread = ((es * 37) % 11 - 5) * 3;
+					var ex = kx0 + (205 - kx0) * ef - Math.sin(toA) * spread, ey = ky0 + (150 - ky0) * ef + Math.cos(toA) * spread;
+					emerald(ex, ey, toA, 11 + (es % 3) * 3, lt < 5300 ? 1 : (5600 - lt) / 300);
+				}
+			}
+			var resumed = Math.min(1, Math.max(0, (lt - 5600) / 300)); // time moves again
+			if (lt > 3400 && resumed < 1) { // DIO answers: ZA WARUDO, then a fan of knives that stops dead in the air
 				var zt = lt - 3400, dx = 205, dy = 150;
+				ctx.save();
+				ctx.globalAlpha = 1 - resumed;
 				ctx.save(); // a brief time-stop bubble: colours invert inside it, the world goes grey after
 				var rad = zt < 500 ? ease(zt / 500) * 330 : Math.max(0, 330 - (zt - 500) * 1.2);
 				ctx.globalCompositeOperation = 'difference';
@@ -3541,6 +3590,41 @@
 					ctx.fillRect(18, 14, 24, 8); // hide the ellipse edge under the tail
 					ctx.restore();
 					introText('OH MY GOD!', 318, 205, 19, '#c0182b', { italic: true, scale: pop });
+				}
+				ctx.restore();
+			}
+			if (lt > 5800) { // Kakyoin's last splash smashes the clock face: the clue that time stopped
+				var ct = lt - 5800, hit = ct >= 380;
+				var cA = Math.atan2(272 - ky0, 205 - kx0);
+				if (!hit) for (var cs = 0; cs < 6; cs++) {
+					var cf = Math.min(1, ct / 380) - cs * 0.08;
+					if (cf > 0) emerald(kx0 + (205 - kx0) * cf, ky0 + (272 - ky0) * cf, cA, 16 - cs, 1 - cs * 0.12);
+				}
+				if (hit) {
+					var it = ct - 380;
+					if (it < 120) s.shake = 12;
+					ctx.save(); // cracks across the clock face
+					ctx.translate(205, 272);
+					ctx.strokeStyle = '#1a1424'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+					var crack = Math.min(1, it / 150);
+					[[0.3, 26], [1.4, 22], [2.3, 25], [3.3, 20], [4.4, 24], [5.4, 21]].forEach(function (c) {
+						ctx.beginPath(); ctx.moveTo(0, 0);
+						ctx.lineTo(Math.cos(c[0]) * c[1] * 0.5 * crack + 3, Math.sin(c[0]) * c[1] * 0.5 * crack - 2);
+						ctx.lineTo(Math.cos(c[0] + 0.2) * c[1] * crack, Math.sin(c[0] + 0.2) * c[1] * crack);
+						ctx.stroke();
+					});
+					ctx.restore();
+					if (it < 700) { // a burst of emeralds and glass off the clock
+						var bf = ease(it / 700);
+						for (var bs = 0; bs < 12; bs++) {
+							var ba = bs / 12 * Math.PI * 2;
+							emerald(205 + Math.cos(ba) * 70 * bf, 272 + Math.sin(ba) * 70 * bf, ba, 10, 1 - it / 700);
+						}
+						ctx.fillStyle = 'rgba(200,255,220,' + (0.5 - it / 1400) + ')';
+						ctx.beginPath(); ctx.arc(205, 272, 30 + it / 10, 0, Math.PI * 2); ctx.fill();
+					}
+					introText('CRASH!', 290, 248, 24, '#bfffd0', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.5 - it / 300), alpha: 1.4 - it / 900 });
+					if (it > 300) introText('A last splash... right at the clock!', W / 2, 380, 19, '#bfffd0', { shadow: '#0a3a1a', italic: true, alpha: (it - 300) / 300 });
 				}
 			}
 		} },
