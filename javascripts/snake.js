@@ -3335,7 +3335,7 @@
 			introText('IGGY', W / 2, 40, 30, '#fff', { shadow: '#5a3a1a', italic: true });
 			if (lt > 800) introText('THE FOOL!', W / 2, 370, 26, '#6b4a20', { stroke: '#fff3d0', italic: true });
 		} },
-		{ ms: 3000, draw: function (lt, p, now) { // an old adventurer swings across a canyon on a thorny purple vine
+		{ ms: 4200, draw: function (lt, p, now) { // an old adventurer swings across a canyon on a thorny purple vine
 			var sky = ctx.createLinearGradient(0, 0, 0, H);
 			sky.addColorStop(0, '#ff9a4d');
 			sky.addColorStop(1, '#ffd9a0');
@@ -3347,10 +3347,11 @@
 			ctx.fillStyle = '#5a2e1a';
 			ctx.fillRect(90, 360, 220, 60);
 			ctx.fillStyle = '#4a2a1a'; // a branch the vine is tied to
-			ctx.fillRect(130, 18, 140, 10);
-			// Pendulum swing from left to right and back.
-			var ax = 200, ay = 26, len = 165;
-			var ang = Math.sin(lt / 480) * 0.75;
+			ctx.fillRect(110, 40, 180, 10);
+			// One big swing, from above the left cliff, down over the drop, up to the right cliff.
+			var ax = 200, ay = 50, len = 200;
+			var sw = Math.min(1, lt / 2600);
+			var ang = -0.7 + 1.4 * (0.5 - 0.5 * Math.cos(Math.PI * sw));
 			var hx = ax + Math.sin(ang) * len, hy = ay + Math.cos(ang) * len;
 			ctx.save(); // the vine: purple, with thorns
 			ctx.strokeStyle = '#8e44ad';
@@ -3397,21 +3398,24 @@
 			ctx.moveTo(2, 0); ctx.lineTo(13, 36);
 			ctx.moveTo(-13, 36); ctx.lineTo(0, 38); ctx.lineTo(13, 36); // shoulders
 			ctx.moveTo(0, 38); ctx.lineTo(0, 72); // body
-			var kick = Math.sin(lt / 120) * 10;
+			var kick = sw < 1 ? Math.sin(lt / 120) * 10 : -6; // legs kick, then reach for the far cliff
 			ctx.moveTo(0, 72); ctx.lineTo(-10 - kick, 102); // two legs
 			ctx.moveTo(0, 72); ctx.lineTo(10 - kick, 102);
 			ctx.stroke();
 			bucketHat(0, 24, 11, 0); // bucket hat, on top so his raised arms don't hide it
 			ctx.restore();
-			for (var w = 0; w < 6; w++) { // whoosh lines behind the swing
-				ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 - w * 0.07) + ')';
+			var speed = Math.sin(Math.PI * sw); // whoosh lines trail behind him, strongest mid-swing
+			for (var w = 0; w < 6 && speed > 0.05; w++) {
+				ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 - w * 0.07) * speed + ')';
 				ctx.lineWidth = 2;
 				ctx.beginPath();
-				ctx.moveTo(hx - Math.cos(ang) * (20 + w * 10) * Math.sign(Math.cos(lt / 480)), hy + 30 + w * 6);
-				ctx.lineTo(hx - Math.cos(ang) * (44 + w * 10) * Math.sign(Math.cos(lt / 480)), hy + 30 + w * 6);
+				ctx.moveTo(hx - Math.cos(ang) * (20 + w * 10), hy + 30 + w * 6);
+				ctx.lineTo(hx - Math.cos(ang) * (44 + w * 10 + speed * 30), hy + 30 + w * 6);
 				ctx.stroke();
 			}
-			introText('HOLD ON TIGHT!', W / 2, 390, 26, '#5a1f78', { stroke: '#fff0d6', italic: true });
+			// His trademark gag: he calls your next line... then you say it.
+			if (lt > 300) introText('"Your next line is..."', W / 2, 82, 22, '#5a1f78', { stroke: '#fff0d6', italic: true, alpha: (lt - 300) / 300 });
+			if (lt > 2300) introText('"I can\'t believe he swung away!"', W / 2, 372, 20, '#5a1f78', { stroke: '#fff0d6', italic: true, scale: 1 + Math.max(0, 0.3 - (lt - 2300) / 400) });
 		} },
 		{ ms: 3200, draw: function (lt, p, now) { // Polnareff vs Hol Horse
 			ctx.fillStyle = '#f3e3c3';
