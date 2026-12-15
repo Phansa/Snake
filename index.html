@@ -4,7 +4,10 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Snake's Bizarre Adventure</title>
-	<link rel="stylesheet" href="stylesheets/style.css?v=2.2.18">
+	<link rel="icon" href="images/favicon.ico" sizes="16x16 32x32 48x48">
+	<link rel="icon" type="image/png" href="images/favicon-32.png" sizes="32x32">
+	<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+	<link rel="stylesheet" href="stylesheets/style.css?v=2.2.19">
 </head>
 <body>
 	<header class="title">
@@ -99,29 +102,30 @@
 			</dl>
 			<div id="status" class="status" aria-live="polite"></div>
 
-			<section class="help">
-				<h2>How to play</h2>
-				<ul>
-					<li><b>Move:</b> arrow keys or W A S D (swipe or the pad on phones).</li>
-					<li><b>Start / continue:</b> Space or Enter. <b>Pause:</b> P or Esc. <b>Play intro</b> on the title screen or menu shows the opening (click, tap, Space or Esc to skip).</li>
-					<li>Ram the blue square to damage DIO. A longer tail hits harder.</li>
-					<li>Hit him again within 3 seconds for a combo: +1 damage per chained hit (up to +2). Getting hit or cut breaks the combo.</li>
-					<li>Don't hit the walls or your own tail.</li>
-					<li>Red lanes mean knives are coming. A knife to the head costs time; one to the body cuts your tail.</li>
-					<li>Grab the <span class="clock">&#9201;</span> clock to stop time yourself: DIO, his knives and the timer freeze, you deal extra damage, and you can smash knives.</li>
-					<li>When DIO stops time, his knives surround you. About 1 time in 5, Jotaro has a <b>book under his coat</b> (just like in the show): you'll see it glow, and the knives stick in the book instead of you.</li>
-					<li>Grab the <b>yellow star</b> power-up: it hits DIO, adds 1 second, and makes you invincible for 2 seconds.</li>
-					<li>Three times every fight, at random moments, DIO drops a <b>Road Roller</b>: most of the board turns red for 3 seconds. Get your head into the green lane or get crushed: you lose time (20s Easy, 30s Medium, 40s Hard) and half your snake. If only your tail is caught, it's cut off but you lose no time. Dodge one in the last minute and you gain 20 seconds. Your time stop or star invincibility makes you immune to it.</li>
-					<li>Bring DIO's health to zero before the 3 minutes run out. He gets tougher every minute, and sooner if you hurt him fast: at two-thirds health and again at one-third.</li>
-				</ul>
+			<section class="help" aria-labelledby="helpTitle">
+				<h2 id="helpTitle">How to play</h2>
+				<div class="help-cards">
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#127918;</span><b>Move</b><p>Arrows or WASD. Swipe or the pad on phones.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#9199;</span><b>Start &amp; pause</b><p>Space / Enter to go. P / Esc to pause.</p></div>
+					<div class="hcard"><span class="hicon swatch-dio" aria-hidden="true"></span><b>Ram DIO</b><p>Hit the blue square. Longer tail, harder hit.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#128293;</span><b>Combo</b><p>Hit again within 3s: +1 damage each, up to +2.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#129521;</span><b>Don't crash</b><p>Walls and your own tail end the run.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#128298;</span><b>Knives</b><p>Red lane = incoming. Head: lose time. Body: lose tail.</p></div>
+					<div class="hcard"><span class="hicon clock" aria-hidden="true">&#9201;</span><b>Time stop</b><p>Freeze DIO and the clock. Extra damage, smash knives.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#11088;</span><b>Star</b><p>Hits DIO, +1s, and 2s invincible.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#128214;</span><b>The book</b><p>1 in 5 of DIO's time stops, it glows and blocks his knives.</p></div>
+					<div class="hcard"><span class="hicon" aria-hidden="true">&#9654;</span><b>Intro</b><p>Play intro on the title or menu. Tap or Esc skips.</p></div>
+					<div class="hcard wide"><span class="hicon swatch-roller" aria-hidden="true"></span><b>Road Roller &times;3</b><p>The board goes red for 3s: get your head into the <span class="hl-green">green lane</span>. Crushed: lose 20 / 30 / 40s and half your snake. Tail only: just the tail. Dodge one in the last minute: <b>+20s</b>. Time stop or star = immune.</p></div>
+					<div class="hcard wide goal"><span class="hicon" aria-hidden="true">&#127937;</span><b>Win</b><p>Drop DIO to zero in 3 minutes. He powers up every minute, and at &#8532; and &#8531; health.</p></div>
+				</div>
 			</section>
 		</aside>
 	</main>
 
-	<div class="version-badge" title="Game version">v2.2.18</div>
+	<div class="version-badge" title="Game version">v2.2.19</div>
 
 
 	<script src="javascripts/soundcloudapi.js"></script>
-	<script src="javascripts/snake.js?v=2.2.18"></script>
+	<script src="javascripts/snake.js?v=2.2.19"></script>
 </body>
 </html>

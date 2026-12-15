@@ -43,4 +43,6 @@ BROWSER=webkit npm test
 
 Dio Source - https://www.dreamwidth.org/userpic/7730464/2240087
 
+Favicon - Jotaro anime art, from an image thumbnail (cropped to the face)
+
 Genji Sounds Source - https://overwatch.gamepedia.com/Category:Genji_sound_files
