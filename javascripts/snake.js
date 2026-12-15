@@ -2503,6 +2503,100 @@
 		});
 	}
 
+	// Avdol's spirit: an original fire rooster made of flame. Faces left, wings
+	// beating, flame comb and a long curling tail, an ember heart glowing in
+	// its chest, and a spiral of fire spinning round it.
+	function fireBird(x, y, k, lt, alpha) {
+		if (alpha <= 0) return;
+		var flap = Math.sin(lt / 110);
+		var flick = function (i) { return Math.sin(lt / 60 + i * 1.7) * 3; };
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.translate(x, y + Math.sin(lt / 260) * 4);
+		ctx.scale(k, k);
+		var flame = function (bx, by, len, ang, w, inner) { // one tapered tongue of fire
+			ctx.save();
+			ctx.translate(bx, by);
+			ctx.rotate(ang);
+			var g = ctx.createLinearGradient(0, 0, len, 0);
+			g.addColorStop(0, inner || '#fff2a8'); g.addColorStop(0.45, '#ff9a1f'); g.addColorStop(1, 'rgba(220,40,0,0)');
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.moveTo(0, -w);
+			ctx.quadraticCurveTo(len * 0.5, -w * 1.1, len, 0);
+			ctx.quadraticCurveTo(len * 0.5, w * 1.1, 0, w);
+			ctx.closePath();
+			ctx.fill();
+			ctx.restore();
+		};
+		// The hurricane: a spiral of flames turning round the bird.
+		for (var s2 = 0; s2 < 14; s2++) {
+			var a = lt / 300 + s2 * 0.9, r = 70 + (s2 % 4) * 9;
+			flame(Math.cos(a) * r, Math.sin(a) * r * 0.55 + 10, 22 + (s2 % 3) * 6, a + Math.PI / 2, 5);
+		}
+		// Tail: long plumes curling up and back to the right.
+		for (var t2 = 0; t2 < 5; t2++) flame(16, 8, 58 + t2 * 6 + flick(t2), -0.9 + t2 * 0.32 + Math.sin(lt / 200 + t2) * 0.08, 7);
+		// Wings, both sides of the body, beating.
+		[-1, 1].forEach(function (side) { // spread wide, feathers fanning down from the top edge
+			for (var f = 0; f < 6; f++) {
+				var up = -Math.PI / 2 + side * (0.95 + f * 0.17) - side * flap * 0.3;
+				flame(side * 8, -4, 60 - f * 5 + flick(f + 3), up, 8 - f * 0.7);
+			}
+		});
+		// Body: a fat egg of fire with a flickering outline.
+		var bg = ctx.createRadialGradient(-4, -2, 4, 0, 4, 30);
+		bg.addColorStop(0, '#fff6c0'); bg.addColorStop(0.4, '#ffb02e'); bg.addColorStop(1, '#d8360f');
+		ctx.fillStyle = bg;
+		ctx.beginPath();
+		for (var e = 0; e <= 24; e++) {
+			var ea = e / 24 * Math.PI * 2, er = 22 + (e % 2 ? 3 + flick(e) * 0.6 : 0);
+			var ex = Math.cos(ea) * er, ey = Math.sin(ea) * er * 1.2 + 6;
+			if (e === 0) ctx.moveTo(ex, ey); else ctx.lineTo(ex, ey);
+		}
+		ctx.closePath();
+		ctx.fill();
+		// Ember heart in the chest, pulsing.
+		var pulse = 1 + Math.sin(lt / 120) * 0.15;
+		ctx.fillStyle = '#ffffff';
+		ctx.shadowColor = '#ffde59'; ctx.shadowBlur = 12;
+		ctx.beginPath();
+		ctx.moveTo(-6, 6 - 4 * pulse);
+		ctx.bezierCurveTo(-6 - 6 * pulse, 6 - 10 * pulse, -6 - 10 * pulse, 6 + 2, -6, 6 + 8 * pulse);
+		ctx.bezierCurveTo(-6 + 10 * pulse, 6 + 2, -6 + 6 * pulse, 6 - 10 * pulse, -6, 6 - 4 * pulse);
+		ctx.fill();
+		ctx.shadowBlur = 0;
+		// Talons: two short legs that fade into fire.
+		ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+		ctx.beginPath();
+		ctx.moveTo(-8, 30); ctx.lineTo(-10, 44); ctx.lineTo(-16, 48); ctx.moveTo(-10, 44); ctx.lineTo(-6, 49);
+		ctx.moveTo(4, 30); ctx.lineTo(4, 44); ctx.lineTo(-2, 48); ctx.moveTo(4, 44); ctx.lineTo(8, 49);
+		ctx.stroke();
+		// Neck and head, facing left.
+		ctx.fillStyle = '#ff9a1f';
+		ctx.beginPath(); ctx.ellipse(-14, -22, 9, 14, -0.4, 0, Math.PI * 2); ctx.fill();
+		var hg = ctx.createRadialGradient(-22, -38, 2, -20, -36, 14);
+		hg.addColorStop(0, '#fff2a8'); hg.addColorStop(1, '#f0581a');
+		ctx.fillStyle = hg;
+		ctx.beginPath(); ctx.arc(-20, -36, 12, 0, Math.PI * 2); ctx.fill();
+		// Comb: three tall flames on the crown.
+		for (var c = 0; c < 3; c++) flame(-24 + c * 6, -46, 16 + c * 3 + flick(c + 7), -Math.PI / 2 + 0.25 - c * 0.12, 4, '#ff4a1a');
+		// Wattle under the beak.
+		ctx.fillStyle = '#e0241a';
+		ctx.beginPath(); ctx.ellipse(-29, -27, 3, 6, 0.2, 0, Math.PI * 2); ctx.fill();
+		// Beak, open in a cry.
+		ctx.fillStyle = '#ffd400';
+		ctx.beginPath(); ctx.moveTo(-30, -40); ctx.lineTo(-46, -37); ctx.lineTo(-31, -35); ctx.closePath(); ctx.fill();
+		ctx.beginPath(); ctx.moveTo(-30, -34); ctx.lineTo(-42, -30); ctx.lineTo(-30, -31); ctx.closePath(); ctx.fill();
+		// Eye: white-hot with a dark slit.
+		ctx.fillStyle = '#fff';
+		ctx.shadowColor = '#fff'; ctx.shadowBlur = 8;
+		ctx.beginPath(); ctx.ellipse(-23, -39, 3.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+		ctx.shadowBlur = 0;
+		ctx.fillStyle = '#3a0a00';
+		ctx.fillRect(-24, -41, 1.6, 4);
+		ctx.restore();
+	}
+
 	function introText(text, x, y, size, color, opts) {
 		opts = opts || {};
 		ctx.save();
@@ -3180,26 +3274,27 @@
 			});
 			if (lt > 2200) introText('STARDUST CRUSADERS', W / 2, 60, 28, '#fff', { shadow: '#1d4d2a', italic: true, alpha: (lt - 2200) / 500 });
 		} },
-		{ ms: 2600, draw: function (lt, p, now) { // Avdol: Magician's Red and a pink splash
+		{ ms: 3200, draw: function (lt, p, now) { // Avdol, his fire bird spirit, and a pink splash
 			ctx.fillStyle = '#2a0a06';
 			ctx.fillRect(-20, -20, W + 40, H + 40);
-			for (var i = 0; i < 16; i++) { // fireballs
-				var fx = 40 + ((i * 71 + lt / 4) % 220), fy = 90 + ((i * 47) % 180);
+			for (var i = 0; i < 9; i++) { // fireballs
+				var fx = 10 + ((((i * 71 - lt / 3) % 200) + 200) % 200), fy = 80 + ((i * 61) % 220); // flung to the left
 				var fg = ctx.createRadialGradient(fx, fy, 2, fx, fy, 22);
 				fg.addColorStop(0, '#fff3b0'); fg.addColorStop(0.5, '#ff9a1f'); fg.addColorStop(1, 'rgba(255,60,0,0)');
 				ctx.fillStyle = fg;
 				ctx.beginPath(); ctx.arc(fx, fy, 22, 0, Math.PI * 2); ctx.fill();
 			}
+			fireBird(165, 175, 1.55, lt, ease(lt / 500)); // his spirit rises beside him
 			stickFigure(300, 330, 1.7, 'avdol', 0, Math.sin(lt / 80) * 6);
-			var wipe = ease(lt / 900); // hot pink splash sweeps up
-			ctx.fillStyle = '#ff3fa4';
+			var wipe = ease(Math.max(0, lt - 1400) / 900); // hot pink splash sweeps up
+			ctx.fillStyle = wipe > 0 ? '#ff3fa4' : 'rgba(0,0,0,0)';
 			ctx.beginPath();
 			ctx.moveTo(-20, H + 20);
 			for (var x = -20; x <= W + 20; x += 20) ctx.lineTo(x, H - wipe * 140 + Math.sin(x / 30 + lt / 150) * 14);
 			ctx.lineTo(W + 20, H + 20);
 			ctx.fill();
 			introText('MOHAMMED AVDOL', W / 2, 40, 22, '#fff', { shadow: '#8e2b20', italic: true });
-			if (lt > 700) introText('CROSSFIRE HURRICANE!', W / 2, 360, 22, '#fff', { shadow: '#8e2b20', italic: true });
+			if (lt > 700) introText('CROSSFIRE HURRICANE!', W / 2, 360, 22, '#fff', { shadow: '#8e2b20', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 700) / 400) });
 		} },
 		{ ms: 2800, draw: function (lt, p, now) { // Iggy and The Fool
 			ctx.fillStyle = '#e8c98a';
