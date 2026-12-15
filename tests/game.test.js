@@ -45,7 +45,8 @@ var SC = window.SC = { Widget: function (frame) {
 		isPaused: function (cb) { cb(this.paused); },
 		play: function () { this.calls.push('play'); this.paused = false; },
 		seekTo: function (ms) { this.calls.push('seekTo:' + ms); },
-		ready: function () { if (this.on.ready) this.on.ready(); } };
+		ready: function () { if (this.on.ready) this.on.ready(); },
+		finish: function () { if (this.on.finish) this.on.finish(); } };
 	window.__sc.players.push(p);
 	return (frame.__fake = p);
 } };
@@ -509,6 +510,22 @@ test('Play intro starts the waiting STAND PROUD player during the tap (iPhone)',
 	// Another waiting player is loaded for next time.
 	await page.clock.runFor(3100);
 	assert.equal(await page.locator('#introPreload').count(), 1);
+	assert.deepEqual(errors, []);
+});
+
+test('the intro holds on the title card until STAND PROUD has played through once', async (t) => {
+	const { page, errors } = await openGame(t, undefined, { fakeSoundCloud: true });
+	await page.evaluate(() => document.getElementById('introPreload').__fake.ready());
+	await page.click('#overlay [data-action="intro"]');
+	const mode = await page.evaluate(() => {
+		const G = window.__game, end = G.introLength() + 8000;
+		for (let t = 0; t < end; t += 50) G.update(50);
+		return G.s().mode;
+	});
+	assert.equal(mode, 'intro', 'still on the title card while the song plays');
+	await page.evaluate(() => document.getElementById('music').__fake.finish());
+	assert.equal(await page.evaluate(() => window.__game.s().mode), 'menu', 'the song ending ends the intro');
+	assert.equal(await page.locator('#music').count(), 0, 'music off: the player goes with it');
 	assert.deepEqual(errors, []);
 });
 

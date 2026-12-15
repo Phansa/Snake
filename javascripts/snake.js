@@ -451,6 +451,10 @@
 		});
 		widget.bind(SC.Widget.Events.FINISH, function () { // loop
 			if (!mine()) return;
+			if (s.mode === 'intro' && song === INTRO_SONG) { // the song has played once: the intro is over
+				endIntro();
+				if (!mine()) return; // music off: the player is gone
+			}
 			widget.seekTo(0);
 			widget.play();
 		});
@@ -671,7 +675,10 @@
 		}
 		if (s.mode === 'intro') {
 			s.introT += dt;
-			if (s.introT >= introLength()) endIntro();
+			// The title card stays up until STAND PROUD has played through once (its player
+			// ends the intro when the song finishes); without the song it ends on time.
+			var songPlaying = currentSong === INTRO_SONG && musicReady && document.getElementById('music');
+			if ((s.introT >= introLength() && !songPlaying) || s.introT >= INTRO_MAX_MS) endIntro();
 			return;
 		}
 
@@ -3819,6 +3826,8 @@
 			if (lt > 2500 && Math.floor(now / 400) % 2) introText('Press Space to fight', W / 2, 385, 15, '#fff');
 		} }
 	];
+
+	var INTRO_MAX_MS = 110000; // a safety net in case the player never says the song finished
 
 	function introLength() { return INTRO_SCENES.reduce(function (sum, sc) { return sum + sc.ms; }, 0); }
 
