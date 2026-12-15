@@ -5,7 +5,9 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+// BROWSER=webkit npm test runs the suite in Safari's engine (default: chromium).
+const browserType = playwright[process.env.BROWSER || 'chromium'];
 const server = require('./server');
 
 // snake.js keeps its state inside a closure. Each test page gets a copy with a
@@ -22,7 +24,7 @@ let browser, site;
 
 before(async () => {
 	site = await server.start();
-	browser = await chromium.launch();
+	browser = await browserType.launch();
 });
 
 after(async () => {
@@ -340,7 +342,7 @@ test('winning plays the ending, then the victory card; Space plays again', async
 	await page.keyboard.press('Space'); // skip
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'victory');
 	assert.ok(await page.isVisible('#overlay [data-action="retry"]'));
-	assert.equal(await page.locator('iframe').count(), 0, 'no YouTube video anywhere');
+	assert.equal(await page.locator('iframe[src*="youtube"]').count(), 0, 'no YouTube video anywhere');
 	await page.keyboard.press('Space');
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'countdown');
 	assert.deepEqual(errors, []);
@@ -360,6 +362,7 @@ test('the ending plays all the way through to the victory card, and can be repla
 	});
 	assert.equal(r.mode, 'victory');
 	assert.ok(r.seconds > 15 && r.seconds < 30, 'ending lasted ' + r.seconds + 's');
+	await page.clock.runFor(100); // let a frame draw (WebKit's test driver waits for one)
 	await page.locator('#overlay [data-action="ending"]').dispatchEvent('click');
 	assert.equal(await page.evaluate(() => window.__game.s().mode), 'ending', 'Watch ending replays it');
 	await page.keyboard.press('Escape');
@@ -429,7 +432,7 @@ test('the intro plays from the menu, can be skipped, and ends on its own', async
 
 test('Play intro always plays STAND PROUD from the top', async (t) => {
 	const { page, errors } = await openGame(t, undefined, { fakeSoundCloud: true });
-	const STAND_PROUD = '743097535';
+	const STAND_PROUD = '1727508360';
 	const player = () => page.evaluate(() => {
 		const frame = document.getElementById('music');
 		const p = frame && frame.__fake;
@@ -483,6 +486,29 @@ test('Play intro always plays STAND PROUD from the top', async (t) => {
 	const before = (await player()).calls.length;
 	await page.clock.runFor(1600);
 	assert.ok((await player()).calls.length > before, 'retries play()');
+	assert.deepEqual(errors, []);
+});
+
+test('Play intro starts the waiting STAND PROUD player during the tap (iPhone)', async (t) => {
+	const { page, errors } = await openGame(t, undefined, { fakeSoundCloud: true });
+	// A paused STAND PROUD player loads in the background when the page opens.
+	const waiting = await page.evaluate(() => {
+		const f = document.getElementById('introPreload');
+		return f && { src: f.src, calls: f.__fake.calls.slice() };
+	});
+	assert.ok(waiting && waiting.src.includes('1727508360') && waiting.src.includes('auto_play=false'));
+	assert.deepEqual(waiting.calls, [], 'it waits silently');
+	await page.evaluate(() => document.getElementById('introPreload').__fake.ready());
+
+	// The tap on Play intro plays it straight away, with no wait for loading.
+	await page.click('#overlay [data-action="intro"]');
+	const calls = await page.evaluate(() => document.getElementById('music').__fake.calls.slice());
+	assert.deepEqual(calls, ['seekTo:0', 'play']);
+	assert.equal(await page.locator('#introPreload').count(), 0);
+
+	// Another waiting player is loaded for next time.
+	await page.clock.runFor(3100);
+	assert.equal(await page.locator('#introPreload').count(), 1);
 	assert.deepEqual(errors, []);
 });
 

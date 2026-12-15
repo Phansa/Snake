@@ -295,7 +295,7 @@
 	// Fan uploads on SoundCloud get taken down from time to time, so every song
 	// falls back to the next one if it fails to load.
 	var TRACKS = {
-		'Stardust Crusaders': '743097535', // STAND PROUD, uploaded by Prince Milk
+		'Stardust Crusaders': '1727508360', // STAND PROUD (TV-length opening)
 		'Fighting Gold': '590984439',      // Fighting Gold, uploaded by Yuzuki
 		'Kpop': '209600639'                // Without U remix, by tacoemoji
 	};
@@ -305,6 +305,8 @@
 	var failedSongs = {};
 	var musicReady = false;   // the current player has fired READY
 	var introSongTries = 0;   // reloads of STAND PROUD during one intro
+	var preloadReady = false; // the paused STAND PROUD player waiting in the background is ready
+	var preloadTimer = null;
 
 	function musicWidget() {
 		var frame = document.getElementById('music');
@@ -321,6 +323,8 @@
 		els.musicVolumeText.textContent = v + '%';
 		var widget = musicWidget();
 		if (widget) widget.setVolume(v);
+		var waiting = document.getElementById('introPreload');
+		if (waiting && preloadReady && window.SC) { try { SC.Widget(waiting).setVolume(v); } catch (e) { /* not ready */ } }
 		try { localStorage.setItem('phansaSnakeVolume', String(v)); } catch (e) { /* storage blocked */ }
 	}
 
@@ -356,28 +360,78 @@
 		}
 		if (document.getElementById('music') && currentSong === song) return;
 		failedSongs[song] = false; // picking a song by hand always retries it
-		loadSong(song, '');
+		loadSong(song, '', song === INTRO_SONG ? takePreload() : null);
 	}
 
-	function loadSong(song, note) {
+	function playerSrc(song, autoplay) {
+		return 'https://w.soundcloud.com/player/?url=' +
+			encodeURIComponent('https://api.soundcloud.com/tracks/' + TRACKS[song]) +
+			'&auto_play=' + autoplay + '&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false';
+	}
+
+	// iPhones only let music start during a tap, and a player that is still
+	// loading misses the tap. So a paused STAND PROUD player loads in the
+	// background, ready to start the moment the intro (or the music) is asked for.
+	function preloadIntro() {
+		clearTimeout(preloadTimer);
+		if (document.getElementById('introPreload') || !window.SC || !SC.Widget) return;
+		preloadReady = false;
+		var iframe = document.createElement('iframe');
+		iframe.id = 'introPreload';
+		iframe.title = 'Music player (waiting)';
+		iframe.setAttribute('allow', 'autoplay');
+		iframe.src = playerSrc(INTRO_SONG, false);
+		document.body.appendChild(iframe);
+		var widget;
+		try { widget = SC.Widget(iframe); } catch (e) { return; }
+		widget.bind(SC.Widget.Events.READY, function () {
+			if (document.getElementById('introPreload') !== iframe) return;
+			widget.setVolume(musicVolume());
+			preloadReady = true;
+		});
+	}
+
+	// Hands over the waiting player if it is ready, and starts loading the next one.
+	function takePreload() {
+		var iframe = document.getElementById('introPreload');
+		if (!iframe || !preloadReady) return null;
+		preloadReady = false;
+		iframe.removeAttribute('id');
+		clearTimeout(preloadTimer);
+		preloadTimer = setTimeout(preloadIntro, 3000);
+		return iframe;
+	}
+
+	function loadSong(song, note, readyFrame) {
 		stopMusic();
 		currentSong = song;
-		setMusicStatus((note ? note + ' ' : '') + 'Loading ' + song + '\u2026');
-		var iframe = document.createElement('iframe');
-		iframe.id = 'music';
-		iframe.title = 'Music player';
-		iframe.setAttribute('allow', 'autoplay');
-		iframe.src = 'https://w.soundcloud.com/player/?url=' +
-			encodeURIComponent('https://api.soundcloud.com/tracks/' + TRACKS[song]) +
-			'&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false';
-		document.body.appendChild(iframe);
+		var iframe = readyFrame;
+		if (iframe) {
+			iframe.id = 'music';
+			iframe.title = 'Music player';
+		} else {
+			setMusicStatus((note ? note + ' ' : '') + 'Loading ' + song + '\u2026');
+			iframe = document.createElement('iframe');
+			iframe.id = 'music';
+			iframe.title = 'Music player';
+			iframe.setAttribute('allow', 'autoplay');
+			iframe.src = playerSrc(song, true);
+			document.body.appendChild(iframe);
+		}
 
 		var widget = musicWidget();
 		if (!widget) {
 			setMusicStatus('The music player could not start.');
 			return;
 		}
-		var ready = false;
+		if (readyFrame) { // already loaded: start it now, while the tap still counts
+			musicReady = true;
+			widget.setVolume(musicVolume());
+			widget.seekTo(0);
+			widget.play();
+			if (song === INTRO_SONG && s.mode === 'intro') nudgeIntroSong();
+		}
+		var ready = !!readyFrame;
 		var mine = function () { return currentSong === song && document.getElementById('music') === iframe; };
 		widget.bind(SC.Widget.Events.READY, function () {
 			if (!mine()) return;
@@ -403,7 +457,7 @@
 		widget.bind(SC.Widget.Events.ERROR, function () {
 			if (mine()) songFailed(song);
 		});
-		musicLoadTimer = setTimeout(function () {
+		if (!ready) musicLoadTimer = setTimeout(function () {
 			if (!ready && mine()) songFailed(song);
 		}, MUSIC_TIMEOUT_MS);
 	}
@@ -2431,9 +2485,9 @@
 			nudgeIntroSong();
 			return;
 		}
-		// Not playing it, or its player is still loading: start a fresh player,
-		// which plays as soon as it is ready.
-		loadSong(INTRO_SONG, '');
+		// Not playing it yet: use the waiting player if it is ready, otherwise
+		// start a fresh one, which plays as soon as it has loaded.
+		loadSong(INTRO_SONG, '', takePreload());
 	}
 
 	// Players sometimes ignore the first play(): check shortly after and ask again.
@@ -3817,6 +3871,7 @@
 		// Music is on by default, but browsers only allow sound after the visitor
 		// interacts with the page, so it starts on the first click, tap or key.
 		els.musicToggle.checked = loadMusicPref();
+		preloadIntro();
 		setMusicVolume(loadVolumePref());
 		els.musicVolume.addEventListener('input', function () { setMusicVolume(musicVolume()); });
 		els.musicToggle.addEventListener('change', function () {
