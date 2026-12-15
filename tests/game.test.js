@@ -31,6 +31,25 @@ after(async () => {
 });
 
 // Opens the game with a frozen fake clock, music off and no outside network.
+// A stand-in for SoundCloud's widget API: records what the game asks each
+// player to do, and lets a test decide when a player becomes ready.
+const FAKE_SOUNDCLOUD = `
+window.__sc = { players: [] };
+var SC = window.SC = { Widget: function (frame) {
+	if (frame.__fake) return frame.__fake;
+	var p = { src: frame.src, on: {}, calls: [], paused: true,
+		bind: function (e, fn) { this.on[e] = fn; return this; },
+		setVolume: function () {}, getCurrentSound: function (cb) { cb({ id: 1 }); },
+		isPaused: function (cb) { cb(this.paused); },
+		play: function () { this.calls.push('play'); this.paused = false; },
+		seekTo: function (ms) { this.calls.push('seekTo:' + ms); },
+		ready: function () { if (this.on.ready) this.on.ready(); } };
+	window.__sc.players.push(p);
+	return (frame.__fake = p);
+} };
+SC.Widget.Events = { READY: 'ready', PLAY: 'play', FINISH: 'finish', ERROR: 'error' };
+`;
+
 async function openGame(t, contextOptions, opts) {
 	const context = await browser.newContext(contextOptions);
 	t.after(() => context.close());
@@ -42,6 +61,9 @@ async function openGame(t, contextOptions, opts) {
 		if (!url.startsWith(site.url)) return route.abort();
 		if (/\/javascripts\/snake\.js(\?|$)/.test(url)) {
 			return route.fulfill({ contentType: 'text/javascript', body: HOOKED });
+		}
+		if (opts && opts.fakeSoundCloud && /\/javascripts\/soundcloudapi\.js(\?|$)/.test(url)) {
+			return route.fulfill({ contentType: 'text/javascript', body: FAKE_SOUNDCLOUD });
 		}
 		return route.continue();
 	});
@@ -402,6 +424,65 @@ test('the intro plays from the menu, can be skipped, and ends on its own', async
 	});
 	assert.equal(r.mode, 'menu');
 	assert.ok(r.len > 30000, 'the intro should run for at least 30 seconds');
+	assert.deepEqual(errors, []);
+});
+
+test('Play intro always plays STAND PROUD from the top', async (t) => {
+	const { page, errors } = await openGame(t, undefined, { fakeSoundCloud: true });
+	const STAND_PROUD = '743097535';
+	const player = () => page.evaluate(() => {
+		const frame = document.getElementById('music');
+		const p = frame && frame.__fake;
+		return p ? { src: p.src, calls: p.calls.slice(), count: window.__sc.players.length } : null;
+	});
+	const ready = () => page.evaluate(() => document.getElementById('music').__fake.ready());
+
+	// Music switched off: Play intro still starts STAND PROUD.
+	await page.click('#overlay [data-action="intro"]');
+	let p = await player();
+	assert.ok(p && p.src.includes(STAND_PROUD), 'loads STAND PROUD');
+	await ready();
+	assert.deepEqual((await player()).calls, ['play']);
+	await page.keyboard.press('Escape');
+	assert.equal(await player(), null, 'music off: the player goes when the intro ends');
+
+	// Pressed again while the player is still loading: it still plays once ready.
+	await page.click('#overlay [data-action="intro"]');
+	await page.keyboard.press('Escape');
+	await page.click('#overlay [data-action="intro"]');
+	p = await player();
+	assert.ok(p.src.includes(STAND_PROUD));
+	await ready();
+	assert.deepEqual((await player()).calls, ['play']);
+
+	// Music on and another song playing: Play intro switches to STAND PROUD.
+	await page.keyboard.press('Escape');
+	await page.evaluate(() => {
+		const style = document.getElementById('musicStyle');
+		style.value = 'Fighting Gold';
+		const toggle = document.getElementById('musicToggle');
+		toggle.checked = true;
+		toggle.dispatchEvent(new Event('change'));
+	});
+	await ready();
+	assert.ok(!(await player()).src.includes(STAND_PROUD));
+	await page.click('#overlay [data-action="intro"]');
+	p = await player();
+	assert.ok(p.src.includes(STAND_PROUD), 'switches to STAND PROUD');
+	await ready();
+
+	// Already loaded: a second Play intro rewinds it and plays.
+	await page.keyboard.press('Escape');
+	await page.click('#overlay [data-action="intro"]');
+	p = await player();
+	assert.ok(p.src.includes(STAND_PROUD));
+	assert.deepEqual(p.calls.slice(-2), ['seekTo:0', 'play']);
+
+	// If the player ignores play(), the game asks again.
+	await page.evaluate(() => { document.getElementById('music').__fake.paused = true; });
+	const before = (await player()).calls.length;
+	await page.clock.runFor(1600);
+	assert.ok((await player()).calls.length > before, 'retries play()');
 	assert.deepEqual(errors, []);
 });
 

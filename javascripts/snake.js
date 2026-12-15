@@ -303,6 +303,8 @@
 	var MUSIC_TIMEOUT_MS = 10000;
 	var musicLoadTimer = null;
 	var failedSongs = {};
+	var musicReady = false;   // the current player has fired READY
+	var introSongTries = 0;   // reloads of STAND PROUD during one intro
 
 	function musicWidget() {
 		var frame = document.getElementById('music');
@@ -342,6 +344,7 @@
 		if (frame) frame.remove();
 		clearTimeout(musicLoadTimer);
 		currentSong = '';
+		musicReady = false;
 	}
 
 	function updateMusic() {
@@ -379,10 +382,14 @@
 		widget.bind(SC.Widget.Events.READY, function () {
 			if (!mine()) return;
 			ready = true;
+			musicReady = true;
 			widget.setVolume(musicVolume());
 			widget.getCurrentSound(function (sound) {
 				if (!sound) songFailed(song);
-				else widget.play();
+				else {
+					widget.play();
+					if (song === INTRO_SONG && s.mode === 'intro') nudgeIntroSong();
+				}
 			});
 		});
 		widget.bind(SC.Widget.Events.PLAY, function () {
@@ -402,6 +409,12 @@
 	}
 
 	function songFailed(song) {
+		// The intro always wants STAND PROUD: give it one fresh try before falling back.
+		if (song === INTRO_SONG && s.mode === 'intro' && introSongTries < 1) {
+			introSongTries++;
+			loadSong(INTRO_SONG, '');
+			return;
+		}
 		failedSongs[song] = true;
 		var next = Object.keys(TRACKS).filter(function (name) { return !failedSongs[name]; })[0];
 		if (next) {
@@ -2408,15 +2421,32 @@
 
 	// STAND PROUD from the top, even if music is switched off (off again after).
 	function playIntroSong() {
-		var widget = musicWidget();
-		if (widget && currentSong === INTRO_SONG) {
-			widget.seekTo(0);
-			widget.play();
-			return;
-		}
+		introSongTries = 0;
 		if (els.musicToggle.checked) els.musicStyle.value = INTRO_SONG;
 		failedSongs[INTRO_SONG] = false;
+		var widget = musicWidget();
+		if (widget && musicReady && currentSong === INTRO_SONG) {
+			widget.seekTo(0);
+			widget.play();
+			nudgeIntroSong();
+			return;
+		}
+		// Not playing it, or its player is still loading: start a fresh player,
+		// which plays as soon as it is ready.
 		loadSong(INTRO_SONG, '');
+	}
+
+	// Players sometimes ignore the first play(): check shortly after and ask again.
+	function nudgeIntroSong() {
+		[1500, 4000].forEach(function (ms) {
+			setTimeout(function () {
+				var widget = musicWidget();
+				if (!widget || !musicReady || currentSong !== INTRO_SONG || s.mode !== 'intro') return;
+				widget.isPaused(function (paused) {
+					if (paused && currentSong === INTRO_SONG && s.mode === 'intro') widget.play();
+				});
+			}, ms);
+		});
 	}
 
 	function introText(text, x, y, size, color, opts) {
@@ -3261,7 +3291,7 @@
 			if (lt > 500) introText('EMPEROR!', 100, 60, 24, '#c9a227', { shadow: '#5a3a00', italic: true });
 			if (lt > 1200) introText('SILVER CHARIOT!', 290, 96, 22, '#c9d1d9', { shadow: '#2c3e50', italic: true });
 		} },
-		{ ms: 3400, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo at night
+		{ ms: 5600, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo; DIO stops time and throws knives
 			var g = ctx.createLinearGradient(0, 0, 0, H);
 			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
 			ctx.fillStyle = g;
@@ -3303,7 +3333,63 @@
 			ctx.beginPath(); ctx.moveTo(330, 420); ctx.lineTo(320, 300); ctx.lineTo(410, 290); ctx.lineTo(420, 420); ctx.fill();
 			crewHead(355, 270, 1.7, 'joseph');
 			introText('HIEROPHANT GREEN', W / 2, 36, 22, '#bfffd0', { shadow: '#0a3a1a', italic: true });
-			if (lt > 1400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
+			if (lt > 1400 && lt < 3400) introText('20m EMERALD SPLASH!', W / 2, 380, 22, '#5dff8f', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.4 - (lt - 1400) / 400) });
+			if (lt > 3400) { // DIO answers: ZA WARUDO, then a fan of knives that stops dead in the air
+				var zt = lt - 3400, dx = 205, dy = 150;
+				ctx.save(); // a brief time-stop bubble: colours invert inside it, the world goes grey after
+				var rad = zt < 500 ? ease(zt / 500) * 330 : Math.max(0, 330 - (zt - 500) * 1.2);
+				ctx.globalCompositeOperation = 'difference';
+				ctx.fillStyle = '#e8d8ff';
+				ctx.beginPath(); ctx.arc(dx, dy, rad, 0, Math.PI * 2); ctx.fill();
+				ctx.restore();
+				ctx.fillStyle = 'rgba(150,140,180,' + Math.min(0.35, zt / 800) + ')';
+				ctx.fillRect(-20, -20, W + 40, H + 40);
+				if (zt < 120) s.shake = 10;
+				if (zt < 1100) introText('ZA WARUDO!', W / 2, 90, 34, '#ffd84a', { shadow: '#3a0050', italic: true, scale: 1 + Math.max(0, 0.5 - zt / 300) });
+				var throwT = zt - 500, frozen = zt > 1500;
+				if (throwT > 0) {
+					var n = 16;
+					for (var k = 0; k < n; k++) { // knives fan out from DIO, mostly toward Kakyoin and the street
+						var a = Math.PI * 0.35 + k * (Math.PI * 0.85 / (n - 1));
+						var reach = 70 + (k % 3) * 28;
+						var f = ease(Math.min(1, (throwT - (k % 5) * 60) / 900));
+						if (f <= 0) continue;
+						var kx = dx + Math.cos(a) * reach * f * 1.6, ky = dy + Math.sin(a) * reach * f * 1.6;
+						ctx.save();
+						ctx.translate(kx, ky);
+						ctx.rotate(a);
+						ctx.scale(1.6, 1.6);
+						ctx.fillStyle = '#e8e8f0';
+						ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-2, -3); ctx.lineTo(-2, 3); ctx.closePath(); ctx.fill();
+						ctx.fillStyle = '#c9a227';
+						ctx.fillRect(-4, -4, 2, 8);
+						ctx.fillRect(-9, -1.5, 5, 3);
+						ctx.restore();
+						if (!frozen && f < 1) {
+							ctx.strokeStyle = 'rgba(232,232,240,0.35)';
+							ctx.lineWidth = 2;
+							ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx - Math.cos(a) * 18, ky - Math.sin(a) * 18); ctx.stroke();
+						}
+					}
+				}
+				if (frozen) introText('...and time stands still.', W / 2, 380, 20, '#fff', { shadow: '#2a0050', italic: true, alpha: (zt - 1500) / 300 });
+				if (zt > 700) { // Joseph's reaction, in a speech bubble by his head
+					var pop = Math.min(1, (zt - 700) / 150);
+					ctx.save();
+					ctx.translate(318, 205);
+					ctx.scale(pop, pop);
+					ctx.fillStyle = '#fff';
+					ctx.strokeStyle = '#111';
+					ctx.lineWidth = 2.5;
+					ctx.beginPath();
+					ctx.ellipse(0, 0, 70, 26, 0, 0, Math.PI * 2);
+					ctx.moveTo(22, 20); ctx.lineTo(34, 46); ctx.lineTo(38, 18); // tail toward his head
+					ctx.fill(); ctx.stroke();
+					ctx.fillRect(18, 14, 24, 8); // hide the ellipse edge under the tail
+					ctx.restore();
+					introText('OH MY GOD!', 318, 205, 19, '#c0182b', { italic: true, scale: pop });
+				}
+			}
 		} },
 		{ ms: 4500, draw: function (lt, p, now) { // DIO waits in Egypt
 			var sky = ctx.createLinearGradient(0, 0, 0, H);
