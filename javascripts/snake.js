@@ -3444,7 +3444,7 @@
 			if (lt > 500) introText('EMPEROR!', 100, 60, 24, '#c9a227', { shadow: '#5a3a00', italic: true });
 			if (lt > 1200) introText('SILVER CHARIOT!', 290, 96, 22, '#c9d1d9', { shadow: '#2c3e50', italic: true });
 		} },
-		{ ms: 7800, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo; DIO stops time and throws knives; a last splash hits the clock
+		{ ms: 8600, draw: function (lt, p, now) { // Kakyoin's emerald web over Cairo; DIO stops time and throws knives; a last splash hits the clock
 			var g = ctx.createLinearGradient(0, 0, 0, H);
 			g.addColorStop(0, '#2a1a10'); g.addColorStop(1, '#5a3a1c');
 			ctx.fillStyle = g;
@@ -3487,7 +3487,8 @@
 			ctx.moveTo(40, 400); ctx.lineTo(60, 250); ctx.lineTo(80, 400);
 			for (var m = 260; m < 400; m += 22) { ctx.moveTo(60 - (m - 250) / 7.5, m); ctx.lineTo(60 + (m - 250) / 7.5, m + 22); ctx.moveTo(60 + (m - 250) / 7.5, m); ctx.lineTo(60 - (m - 250) / 7.5, m + 22); }
 			ctx.stroke();
-			ctx.save(); // the emerald threads stretch out across the city
+			ctx.save(); // the emerald threads stretch out across the city, and are gone once DIO stops time
+			ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (lt - 3800) / 400));
 			ctx.shadowColor = '#5dff8f'; ctx.shadowBlur = 8;
 			ctx.strokeStyle = 'rgba(110,255,150,0.85)'; ctx.lineWidth = 2;
 			var grow = ease(lt / 1600);
@@ -3575,26 +3576,39 @@
 					}
 				}
 				if (frozen) introText('...and time stands still.', W / 2, 380, 20, '#fff', { shadow: '#2a0050', italic: true, alpha: (zt - 1500) / 300 });
-				if (zt > 700) { // Joseph's reaction, in a speech bubble by his head
-					var pop = Math.min(1, (zt - 700) / 150);
-					ctx.save();
-					ctx.translate(318, 205);
-					ctx.scale(pop, pop);
-					ctx.fillStyle = '#fff';
-					ctx.strokeStyle = '#111';
-					ctx.lineWidth = 2.5;
-					ctx.beginPath();
-					ctx.ellipse(0, 0, 70, 26, 0, 0, Math.PI * 2);
-					ctx.moveTo(22, 20); ctx.lineTo(34, 46); ctx.lineTo(38, 18); // tail toward his head
-					ctx.fill(); ctx.stroke();
-					ctx.fillRect(18, 14, 24, 8); // hide the ellipse edge under the tail
-					ctx.restore();
-					introText('OH MY GOD!', 318, 205, 19, '#c0182b', { italic: true, scale: pop });
-				}
 				ctx.restore();
 			}
-			if (lt > 5800) { // Kakyoin's last splash smashes the clock face: the clue that time stopped
-				var ct = lt - 5800, hit = ct >= 380;
+			if (lt > 4900) { // in the stopped time DIO left a dagger right at Kakyoin's throat
+				var tp = Math.min(1, (lt - 4900) / 120);
+				ctx.save();
+				ctx.translate(77, 192);
+				ctx.rotate(Math.PI); // pointing left, at his neck
+				ctx.scale(1.6 * tp, 1.6 * tp);
+				ctx.fillStyle = '#e8e8f0';
+				ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-2, -3); ctx.lineTo(-2, 3); ctx.closePath(); ctx.fill();
+				ctx.fillStyle = '#c9a227';
+				ctx.fillRect(-4, -4, 2, 8);
+				ctx.fillRect(-9, -1.5, 5, 3);
+				ctx.restore();
+			}
+			if (lt > 5700 && lt < 6600) { // time moves again: Joseph sees the dagger, in a speech bubble by his head
+				var pop = Math.min(1, (lt - 5700) / 150);
+				ctx.save();
+				ctx.translate(318, 205);
+				ctx.scale(pop, pop);
+				ctx.fillStyle = '#fff';
+				ctx.strokeStyle = '#111';
+				ctx.lineWidth = 2.5;
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 70, 26, 0, 0, Math.PI * 2);
+				ctx.moveTo(22, 20); ctx.lineTo(34, 46); ctx.lineTo(38, 18); // tail toward his head
+				ctx.fill(); ctx.stroke();
+				ctx.fillRect(18, 14, 24, 8); // hide the ellipse edge under the tail
+				ctx.restore();
+				introText('OH MY GOD!', 318, 205, 19, '#c0182b', { italic: true, scale: pop });
+				}
+			if (lt > 6600) { // Kakyoin's last splash smashes the clock face: the clue that time stopped
+				var ct = lt - 6600, hit = ct >= 380;
 				var cA = Math.atan2(272 - ky0, 205 - kx0);
 				if (!hit) for (var cs = 0; cs < 6; cs++) {
 					var cf = Math.min(1, ct / 380) - cs * 0.08;
@@ -3624,7 +3638,7 @@
 						ctx.beginPath(); ctx.arc(205, 272, 30 + it / 10, 0, Math.PI * 2); ctx.fill();
 					}
 					introText('CRASH!', 290, 248, 24, '#bfffd0', { shadow: '#0a3a1a', italic: true, scale: 1 + Math.max(0, 0.5 - it / 300), alpha: 1.4 - it / 900 });
-					if (it > 300) introText('A last splash... right at the clock!', W / 2, 380, 19, '#bfffd0', { shadow: '#0a3a1a', italic: true, alpha: (it - 300) / 300 });
+					introText('A last splash... right at the clock!', W / 2, 380, 19, '#bfffd0', { shadow: '#0a3a1a', italic: true, alpha: it / 150 });
 				}
 			}
 		} },
